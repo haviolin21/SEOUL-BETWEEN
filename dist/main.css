@@ -1,5 +1,5 @@
 @font-face{font-family:Seoul;src:url(assets/title.woff2)}@font-face{font-family:Korean;src:url(assets/sans.woff2)}
-*{box-sizing:border-box}html,body{margin:0;overflow:hidden;height:100%;background:#102437;color:#fffaf3;font:16px Arial,Korean,sans-serif;-webkit-font-smoothing:antialiased;user-select:none;overscroll-behavior:none}
+*{box-sizing:border-box}html,body{margin:0;overflow:hidden;overflow:clip;height:100%;background:#102437;color:#fffaf3;font:16px Arial,Korean,sans-serif;-webkit-font-smoothing:antialiased;user-select:none;overscroll-behavior:none}
 :root{--pad:clamp(24px,4.45vw,90px);--peach:#ffbf98;--line:rgba(242,245,255,.24)}
 button,a,select{border:0;background:none;color:inherit;font:inherit;outline-offset:4px;cursor:pointer;padding:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 button,a,.where,.where span,.tools,.brand,.actions,.chapter,.icon,nav,#playtools{display:flex;align-items:center;justify-content:center}
@@ -100,5 +100,17 @@ footer{flex-direction:row;bottom:2vh}nav{width:auto}.where{gap:9px}nav i{width:1
 @media(max-width:760px){#nextPlace{bottom:32%}.chapter{gap:9px}.chapter i{width:28px}.chapter em{font-size:11px;letter-spacing:normal}}
 @media(max-width:374px){.chapter i{width:14px}.chapter{gap:7px}.chapter b{letter-spacing:normal}.brand{letter-spacing:.05em}.tools{gap:4px}.playing .tools .icon{width:33px;height:33px}#walk{padding:0 9px}.primary,#tour{padding:0 15px}.playing #playtools{left:3vw}}
 
-#cover{isolation:isolate}#cover:before{content:"";position:absolute;inset:-32% -20% -35% -53%;background:radial-gradient(ellipse at 42% 43%,#051324b0,#08152968 40%,transparent 71%);z-index:-1;pointer-events:none}
+body{position:fixed;inset:0}#cover{isolation:isolate}#cover:before{content:"";position:absolute;inset:-82% -42% -45% -78%;background:radial-gradient(ellipse 49% 49% at 49% 50%,#061526b5,#09172874 47%,transparent 100%);z-index:-1;pointer-events:none}
 .economy .icon,.economy #walk,.economy #rush,.economy #tour,.economy .chapter em{backdrop-filter:none;background-color:#101a2a96}.economy #walk.active,.economy #rush.active{background:#ffdbb3}
+
+header,footer,#cover,#playtools,#eraCue,#notice,#read,#nextPlace{position:fixed}
+@media(min-height:580px){
+  .editor-preview footer{bottom:max(60px,5vh)}
+  .editor-preview #notice{bottom:max(116px,12vh)}
+}
+@media(max-width:760px) and (min-height:580px){
+  .editor-preview #cover{bottom:max(25vh,168px)}
+  .editor-preview #notice{bottom:auto}
+  .editor-preview #touchpad{bottom:max(20%,143px)}
+  .editor-preview #rush{bottom:max(21%,148px)}
+}

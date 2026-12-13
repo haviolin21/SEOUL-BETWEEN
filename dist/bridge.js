@@ -1,3 +1,5 @@
+import {Viaduct} from './viaduct.js'
+import {reclaim,waterFilm} from './grove.js'
 import {View} from './space.js'
 import {Atmosphere,canvas,clamp,gradient,halo,rand,tau,years} from './horizon.js'
 import {deckMap,sideTexture,frontTexture} from './surfaces.js'
@@ -5,7 +7,7 @@ const L=-3.55,R=2.55,A=-442,B=610
 const steel='#152333',shade='#0d1927',glint='#a48779'
 export const notes=[
   {at:8,name:'강변의 아침',text:['삐삐에 남은 번호를 수첩에 옮겨 적었다. 공중전화 앞에서 한참을 서 있었다.','처음 10km를 달린 날도 이런 하늘이었다. 다리가 풀릴 때까지 강을 봤다.','첫 수상버스가 떠났다. 물결이 잠잠해진 뒤에도 창문이 지나간 자리에 빛이 남았다.','녹슨 난간에 새 발자국이 있다. 이 다리의 첫 손님은 이제 사람이 아니다.']},
-  {at:81,name:'철교 한가운데',text:['카세트테이프를 뒤집었다. 처음 듣는 노래인데도 후렴을 따라 부를 수 있었다.','전철과 나란히 달린 몇 초. 창가에 앉아 있던 누군가가 고개를 돌렸다.','전철이 소리 없이 지나간다. 어릴 적 이곳에서 들은 쇳소리가 문득 그립다.','선로에 뿌리내린 나무가 철길 양쪽을 잇는다. 해마다 새 둥지가 늘었다.']},
+  {at:81,name:'철교 한가운데',text:['카세트테이프를 뒤집었다. 처음 듣는 노래인데도 후렴을 따라 부를 수 있었다.','전철과 나란히 달린 몇 초. 불 켜진 빈 객차마다 내 모습이 비쳤다.','전철이 소리 없이 지나간다. 어릴 적 이곳에서 들은 쇳소리가 문득 그립다.','선로에 뿌리내린 나무가 철길 양쪽을 잇는다. 해마다 새 둥지가 늘었다.']},
   {at:167,name:'건너편의 불빛',text:['성내역으로 향하던 첫차가 멀어진다. 주머니에는 어제 산 종이 승차권 한 장.','강 건너 불이 하나씩 꺼진다. 잠들지 못한 사람과 일찍 일어난 사람이 서로를 스쳐 간다.','강 위의 작은 불빛들이 골목처럼 이어져 있다. 돌아갈 길이 하나 더 생겼다.','갈대 사이에서 오래된 표지판을 찾았다. 손으로 이끼를 닦으니 잠실이라는 두 글자가 남았다.']}
 ]
 export class Bridge {
@@ -14,6 +16,7 @@ export class Bridge {
     this.setYear(1)
   }
   setYear(i){
+    this.structure?.dispose();this.structure=null
     this.era=i;this.sky.set(i)
     this.deck=deckMap(this.assets,i);this.side=sideTexture(i);this.front=frontTexture(i)
     this.lit=i===2?'#83fcff':'#ffad58'
@@ -68,20 +71,18 @@ export class Bridge {
       const a=dist<15?8:dist<36?3:1, b=dist<15?19:dist<36?7:2
       v.tex(this.deck,[L,0,z+len],[R,0,z+len],[L,0,z],a,b)
     }
-    for(let x of [22,36,344,730]){
-      let l=L+x/768*(R-L)
-      v.slab(.01,l,l+(x===344?.075:.046),A,B,x===344?'#e1a051bc':'#d9e5dc88')
-    }
-    for(let z=-108;z<333;z+=4)v.slab(.01,.706,.749,z,z+1.83,'#cedad59c')
     // Faint specular ribbons on damp asphalt, and the shadows cast by rail uprights
+    for(let h of [.21,.55,.89,1.1]){
+      v.slab(.003,L+h*4.25,L+h*4.25+.14,A,B,'#1520394d')
+    }
     for(let z=-60;z<280;z+=18){
       if(this.era!==3){
         v.glow(1.82,.02,z+4,1.34,this.lit,.19,.27)
         v.glow(1.89,.02,z+4,.28,this.lit,.32,1.6)
       }
-      for(let j=0;j<6;j++){
-        let a=z+3*j
-        v.poly([[L,0,a],[L+.04,0,a+.09],[2.6,0,a-4.56],[2.6,0,a-4.77]],'#040d222d')
+      for(let j=0;j<30;j++){
+        let a=z+.6*j
+        v.poly([[L,0,a],[L+.05,0,a+.027],[2.6,0,a-7.56],[2.6,0,a-7.64]],j%5?'#040d2236':'#040d226e')
       }
     }
     for(let x of [L,R]){
@@ -215,64 +216,23 @@ export class Bridge {
       }
     }
   }
-  wild(t){
-    const v=this.v,r=rand(912)
-    for(let i=0;i<350;i++){
-      const z=Math.floor(v.z/45)*45-46+i*.42,x=i%3?L+.35:R-.11
-      let a=x+(i%3?1:-1)*r()*.66,h=.3+r()*1.15
-      if(!v.point(a,0,z)||Math.abs(z-v.z)>45)continue
-      for(let k=0;k<7;k++){
-        let q=Math.sin(17*k)*.27+Math.sin(t+z)*.044
-        let y=h*(.5+.5*Math.cos(i+5*k)**2)
-        v.poly([[a-.036,0,z],[a+.03,0,z],[a+q,y,z+.04]],['#415344','#243f34','#7e804d','#73704d'][k%4])
-        if(k%4===0)v.tube([a+q*.79,y*.81,z],[a+q,y,z+.04],.04,'#ccb57e')
-      }
-    }
-  }
-  runner(z,x,t,col,dir){
-    const v=this.v
-    if(!v.point(x,1,z))return
-    const dist=Math.hypot(z-v.z,x-v.x)
-    if(dist<.85)return
-    let f=t*8.3+dir,y=.92+.047*Math.abs(Math.sin(f)),s=dir
-    let ctx=v.c
-    ctx.save()
-    ctx.globalAlpha=clamp((dist-.85)/1.6,0,1)
-    v.disk(x,.01,z,.42,'#0b142a77',.145)
-    const skin='#9a6653',dark='#152031'
-    function joint(a,b,d,color){
-      v.tube(a,b,d,color);v.disk(...a,d*.5,color);v.disk(...b,d*.49,color)
-    }
-    joint([x,y+.43,z],[x,y+.61,z+s*.105],.116,skin)
-    for(let k of [-1,1]){
-      let cycle=f+(k<0?Math.PI:0),m=Math.sin(cycle),a=x+k*.092
-      let knee=[a,y-.41+Math.max(0,m)*.14,z+s*m*.28]
-      let foot=[a,.078+.38*Math.max(0,Math.cos(cycle)),z+s*(m*.38-.14*Math.cos(cycle)-.1)]
-      joint([a,y,z],knee,.123,dark)
-      joint(knee,foot,.085,'#1f2a39')
-      joint(foot,[a,foot[1]-.021,foot[2]+s*.145],.089,'#c9c3b9')
-      let elbow=[x+.211*k,y+.22,z-s*m*.235]
-      joint([x+k*.16,y+.46,z+s*.09],elbow,.095,col)
-      joint(elbow,[x+k*.172,y+.36+.115*-m,z+s*(.206-m*.235)],.069,skin)
-    }
-    joint([x-.074,y+.05,z],[x+.074,y+.05,z],.159,dark)
-    joint([x,y+.133,z],[x,y+.37,z+s*.061],.292,col)
-    joint([x-.107,y+.437,z+s*.08],[x+.107,y+.437,z+s*.08],.155,col)
-    v.tube([x-.107,y+.347,z+s*.08],[x+.107,y+.347,z+s*.08],.016,'#cecaba')
-    v.disk(x,y+.665,z+s*.119,.097,s*(z-v.z)>0?'#241d26':skin,1.22)
-    v.disk(x,y+.729,z+s*.115,.105,'#1d1e27',.66)
-    v.tube([x-.097,y+.71,z+s*.2],[x+.097,y+.71,z+s*.2],.025,dark)
-    ctx.restore()
-  }
+  wild(t,night=false){reclaim(this.v,t,night)}
   render(p,t,train,active){
     const v=this.v,c=v.c
     v.aim(p.x,p.y,p.z,p.yaw,p.tilt,p.w,p.h)
-    this.sky.render(c,v,t);this.river(t);this.floor();this.train(train);this.electric()
-    this.railings();this.lamps()
-    if(this.era===3)this.wild(t)
-    if(this.era===1||this.era===2){
-      this.runner((t*2.61+79)%270-36,-1.68,t,'#a04836',1)
-      this.runner(206-(t*3+94)%267,-2.32,t*.96,'#264650',-1)
+    if(this.sky.gl){
+      try{
+        this.structure??=new Viaduct(this)
+        this.structure.render(this,v,t,train,p.economy)
+      }catch(err){
+        console.warn('Switching to 2D renderer',err)
+        this.sky.gl=null
+      }
+    }
+    if(!this.sky.gl){
+      this.sky.render(c,v,t);this.river(t);this.floor();this.train(this.era===3?22:train);this.electric()
+      this.railings();this.lamps()
+      if(this.era===3){this.wild(t);waterFilm(v,t,L,R,.59)}
     }
     if(active)this.trace(t)
     let g=c.createRadialGradient(v.w*.47,v.h*.45,v.h*.14,v.w*.5,v.h*.5,Math.max(v.w*.69,v.h*.78))

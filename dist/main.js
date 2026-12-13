@@ -3,6 +3,7 @@ import {years,clamp,tau} from './horizon.js'
 import {Soundscape} from './sound.js'
 import {Night} from './night.js'
 import {places} from './stories.js'
+if(location.hostname.endsWith('.chatgpt.site'))document.body.classList.add('editor-preview')
 const fromHash=()=>Math.max(0,places.findIndex(item=>item.slug===location.hash.slice(1)))
 let chapter=fromHash(),night,cued=false
 const info=()=>places[chapter]
@@ -44,6 +45,7 @@ function setupPlace(){
     if(chapter===i)button.setAttribute('aria-current','location')
     else button.removeAttribute('aria-current')
   }
+  if(!chapter)night.release()
   home()
 }
 function layout(){
@@ -67,6 +69,7 @@ function frameCover(){
   train=Math.max(16,Math.min(37,30/a))
 }
 function yearNow(i){
+  if(chapter&&bridge.structure){bridge.structure.dispose();bridge.structure=null}
   if(bridge.era!==i)bridge.setYear(i)
   if(chapter&&(night.id!==chapter||night.era!==i))night.set(chapter,i)
   year=i
@@ -195,6 +198,7 @@ for(let d of document.querySelectorAll('dialog')){
 }
 uiYears.forEach((btn,i)=>btn.onclick=()=>{btn.blur();jump(i)})
 addEventListener('keydown',e=>{
+  if(e.target.closest('input,textarea,[contenteditable=true]'))return
   if(e.altKey||e.ctrlKey||e.metaKey||document.querySelector('dialog[open]')||!bridge)return
   if((e.code==='Enter'||e.code==='Space')&&e.target.closest('button,a,select,input'))return
   const code=e.code
@@ -273,7 +277,7 @@ function animate(dt){
   p.z=clamp(p.z,0,180)
   let distance=Math.hypot(p.x-oldX,p.z-oldZ)
   step+=distance/(speed>3?1.46:.88)
-  if(step>=1){step%=1;sound.step(speed>3,count++)}
+  if(step>=1){step%=1;sound.step(speed>3,count++,year===3)}
   let y=1.62+($('bob').checked&&distance>.0001?.022*Math.sin(step*tau):0)
   p.y+=(y-p.y)*Math.min(1,dt*26)
   if(Math.round(p.z)!==oldMetres){
@@ -291,8 +295,8 @@ function animate(dt){
     }
     if(first&&elapsed>7.2){first=false;jump(chapter===3?2:0,false)}
   }else if(year!==3){
-    train-=dt*(elapsed<2?3+elapsed*1.78:15.8)
-    if(first&&train-p.z<-63){first=false;jump(2,false)}
+    train-=dt*(7.7+Math.min(1,elapsed/2)*8.1)
+    if(first&&train-p.z<-189){first=false;jump(3,false)}
     if(train<p.z-343)train=p.z+204
   }
 }

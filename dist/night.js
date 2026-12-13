@@ -1,3 +1,5 @@
+import {AfterDark} from './afterdark.js'
+import {waterFilm} from './grove.js'
 import {clamp,canvas,gradient,rand,tau} from './horizon.js'
 import {places} from './stories.js'
 import {park} from './park.js'
@@ -33,7 +35,7 @@ function facade(i,town,era,wall){
     for(let x=39;x<840;x+=88){
       if(r()<.3){
         box(x,185,79,110,'#fddc9d')
-        text(['서울','버스','종이','강변','여행','우동'][Math.floor(r()*6)],x+39,224,23,'#562d2d')
+        text((town?['인쇄','명함','용지','금속','전기','제본']:['서울','버스','승차','강변','여행','우동'])[Math.floor(r()*6)],x+39,224,23,'#562d2d')
         box(x+5,246,69,40,i%2?'#cf5237':'#326980')
       }else{
         for(let y=228;y<468;y+=52){
@@ -84,7 +86,11 @@ function coach(i,era){
     box(4,4,442,516,gradient(c,0,526,[[0,'#a7bcc5'],[.22,'#476273'],[.65,'#243540'],[.68,'#8398a2'],[.79,'#42566d'],[1,'#202a38']]),50)
     box(10,21,430,346,'#07121e',38)
     box(22,36,406,289,gradient(c,36,312,[[0,'#142338'],[.55,'#385364'],[1,'#141e2a']]),25)
-    for(let j=0;j<7;j++)box(31+j*55,137+j%3*15,42,124,'#222f3c',13)
+    for(let j=0;j<6;j++){
+      box(32+j*65,182,59,86,'#222f3c',6)
+      box(34+j*65,182,55,17,'#647582',5)
+    }
+    for(let k=0;k<4;k++)box(26+95*k,134,3,132,'#050b1547')
     box(32,66,386,61,'#09131e',13)
     c.shadowColor='#ff8431';c.shadowBlur=12
     text(era===3?'회 송':['속 초','강 릉','부 산','안 동','춘 천'][i],225,111,43,era===3?'#84948c':'#ffac56')
@@ -107,7 +113,18 @@ export class Night {
     this.base=bridge;this.v=bridge.v;this.assets=bridge.assets
     this.reflection=canvas(1,1);this.maps=new Map()
   }
+  release(){
+    this.model?.dispose();this.model=null;this.maps.clear()
+  }
+  coach(i){return this.map('b'+i,()=>coach(i,this.era))}
+  bay(i){
+    return this.map('bayNum'+i,()=>paint(180,170,(c,text,box)=>{
+      box(0,0,180,170,'#132b47');box(6,6,168,158,'#e3aa5a')
+      text(String(i).padStart(2,'0'),90,126,107,'#1a2432')
+    }))
+  }
   set(id,era){
+    this.release()
     this.id=id;this.era=era;this.maps.clear()
     this.on=era!==3;this.tint=['#ffac5a','#ffd899','#83fafa','#849f9b'][era]
     const surface=canvas(512,512),s=surface.getContext('2d')
@@ -277,18 +294,30 @@ export class Night {
   render(p,t,active,elapsed){
     const v=this.v,c=v.c
     v.aim(p.x,p.y,p.z,p.yaw,p.tilt,p.w,p.h)
-    this.sky(p,t)
-    if(this.id===1)this.terminal(elapsed,active)
-    else if(this.id===2)park(this,t)
-    else alley(this,t)
-    if(!p.economy)this.wet(t)
-    else if(this.on){
-      // Keep light pools when the device cannot afford the canvas reflection pass.
-      for(let j of this.order(7,2,32)){
-        const z=j*7+2
-        const hue=this.id===3?colors[(j%8+8)%8]:this.tint
-        for(let x of [-2.76,1.92])v.glow(x,.015,z,1.5,hue,.13,.24)
+    if(this.base.sky.gl){
+      try{
+        this.model??=new AfterDark(this)
+        this.model.render(this,v,t,elapsed,p)
+      }catch(err){
+        console.warn('Switching to canvas scenery',err)
+        this.base.sky.gl=null
       }
+    }
+    if(!this.base.sky.gl){
+      this.sky(p,t)
+      if(this.id===1)this.terminal(elapsed,active)
+      else if(this.id===2)park(this,t)
+      else alley(this,t)
+      if(!p.economy)this.wet(t)
+      else if(this.on){
+        // Keep light pools when the device cannot afford the canvas reflection pass.
+        for(let j of this.order(7,2,32)){
+          const z=j*7+2
+          const hue=this.id===3?colors[(j%8+8)%8]:this.tint
+          for(let x of [-2.76,1.92])v.glow(x,.015,z,1.5,hue,.13,.24)
+        }
+      }
+      if(this.era===3){this.base.wild(t,true);waterFilm(v,t,-3.53,3.4,.43)}
     }
     if(this.id===1){
       const n=rand(437),k=this.id===1?163:57
@@ -298,7 +327,6 @@ export class Night {
         c.fillStyle='#d9ffff32';c.fillRect(x,y,.72,a*13)
       }
     }
-    if(this.era===3)this.base.wild(t)
     if(active)this.base.trace(t,places[this.id].notes)
     c.fillStyle=gradient(c,0,v.h,[[0,'#040c2052'],[.45,'#02071700'],[1,'#03081c6e']])
     c.fillRect(0,0,v.w,v.h)

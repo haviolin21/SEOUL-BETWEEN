@@ -13,7 +13,7 @@ export class Soundscape {
       this.rail=a.createGain();this.rail.gain.value=0
       this.pan=a.createStereoPanner();this.rail.connect(this.pan).connect(out)
       this.wind=this.air(370,.19,out)
-      this.air(1250,.023,out)
+      this.air(1250,.012,out)
       this.air(136,.95,this.rail)
       this.air(890,.24,this.rail)
       for(let freq of [55,111,219,442]){
@@ -47,8 +47,14 @@ export class Soundscape {
     g.gain.exponentialRampToValueAtTime(.00001,t+decay)
     o.connect(g).connect(this.out);o.start(t);o.stop(t+decay+.05)
   }
-  step(run,count){
+  step(run,count,water=false){
     if(!this.a||this.muted)return
+    if(water){
+      this.air(870,.24,this.out,.34)
+      this.air(2540,.095,this.out,.22,.047)
+      this.tone(218+count%4*26,.028,.16,.08,1.86)
+      return
+    }
     this.air(380+Math.random()*140,run?.64:.47,this.out,.22)
     this.air(2180,.067,this.out,.25,.027)
     this.tone(116,.07,.14,0,.4)
@@ -76,18 +82,16 @@ export class Soundscape {
   tick(train,era,yaw,live,chapter=0){
     if(!this.rail)return
     let t=this.a.currentTime
-    let strength=era===3||!live?0:1/(1+Math.pow(Math.max(0,train,-train-168)/23,2))
+    let strength=era===3||!live||chapter?0:1/(1+Math.pow(Math.max(0,train,-train-168)/23,2))
     let g=strength*(.77+.16*Math.cos(t*19)+.07*Math.sin(t*21))
     this.rail.gain.setTargetAtTime(g,t,.06)
     this.pan.pan.setTargetAtTime(Math.cos(yaw)*.7,t,.16)
     this.wind.gain.setTargetAtTime(.14+.037*Math.sin(t*.58),t,.1)
-    if(t>this.next&&!this.muted&&live){
-      const key=[.89,1,1.125,.75][era]*[1,.75,1.5,.667][chapter]
-      const f=[220,329.63,493.88,440,293.66,329.63,246.94,220][Math.floor(t/3)%8]
-      this.tone(f*key,.023,6)
-      this.tone(f*1.5*key,.009,4,.23)
-      if(Math.random()>.58||era===3)this.tone(1680,.011,.38,1.3,1.58)
-      this.next=t+3.04
+    // Leave room between the sounds. Only the passing wheels add a paired beat.
+    if(t>this.next&&!this.muted&&strength>.16){
+      this.air(480,.46,this.rail,.15)
+      this.air(290,.32,this.rail,.19,.108)
+      this.next=t+.59
     }
   }
 }

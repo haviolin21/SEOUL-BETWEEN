@@ -1,0 +1,57 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {Night} from '../dist/night.js'
+import {AfterDark} from '../dist/afterdark.js'
+import {Viaduct} from '../dist/viaduct.js'
+import {View} from '../dist/space.js'
+import {Soundscape} from '../dist/sound.js'
+
+// Real Three.js geometry and camera, with stand-ins for the canvas drawing API and GPU.
+test('All four walks build finite geometry at all four dates and restore the display pass',()=>{
+  const noop=()=>{}
+  const ctx=new Proxy({createLinearGradient:()=>({addColorStop:noop}),canvas:{width:390,height:844}},
+    {get:(o,k)=>o[k]??noop})
+  const make=()=>({width:128,height:128,getContext:()=>ctx})
+  globalThis.document={createElement:make}
+  const target=[]
+  const gl={capabilities:{getMaxAnisotropy:()=>8},setSize:noop,clear:noop,domElement:make(),
+    setRenderTarget:t=>target.push(t),render:noop}
+  const sky={gl,uniforms:Object.fromEntries(['yaw','focal','elapsed','level','res','district'].map(k=>[k,{}]))}
+  const v=new View(ctx)
+  const base={assets:{road:make(),concrete:make()},sky,v,side:make(),front:make(),deck:make()}
+  try{
+    for(let era=0;era<4;era++)for(let i=0;i<4;i++){
+      base.era=era
+      const n=new Night(base)
+      if(i)n.set(i,era)
+      const scene=i?new AfterDark(n):new Viaduct(base)
+      const geometries=new Set()
+      scene.scene.traverse(o=>{if(o.geometry)geometries.add(o.geometry)})
+      assert.ok(geometries.size>3)
+      for(const g of geometries){
+        g.computeBoundingSphere()
+        assert.ok(Number.isFinite(g.boundingSphere.radius))
+        assert.equal(g.attributes.position.count,g.attributes.normal.count)
+        assert.equal(g.attributes.position.count,g.attributes.uv.count)
+        assert.equal(g.index.count%3,0)
+      }
+      for(let z of [0,81,180]){
+        v.aim(-.8,1.62,z,z===180?Math.PI:0,.04,390,844)
+        scene.draw(sky,v,z,8-z,false)
+        assert.equal(target.at(-1),null)
+        assert.equal(scene.deck.visible,true)
+        if(!i&&era===3)assert.equal(scene.train.position.z,-22)
+      }
+      scene.dispose()
+    }
+  }finally{delete globalThis.document}
+})
+test('No train rumble in other places, in the distant future or while paused',()=>{
+  const track=new Soundscape()
+  const levels=[],value={setTargetAtTime:g=>levels.push(g)}
+  track.a={currentTime:0};track.rail={gain:value};track.pan={pan:value};track.wind={gain:value}
+  for(let [era,playing,place] of [[1,true,1],[1,true,2],[2,true,3],[3,true,0],[1,false,0]]){
+    levels.length=0;track.tick(0,era,0,playing,place)
+    assert.equal(levels[0],0)
+  }
+})

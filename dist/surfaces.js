@@ -25,11 +25,16 @@ export function sideTexture(era){
     for(let i=17;i<w;i+=35){
       c.fillStyle='#372e3588';c.fillRect(x+i,y,2,34);c.fillRect(x+i-6,y+33,14,3)
     }
-    for(let i=13;i<w;i+=37){
-      if(r()<.49)continue
-      let a=y+h-20-r()*26
-      rounded(c,x+i,a,21,26,10,'#30303b')
-      rounded(c,x+i-9,a+22,39,72,13,'#30303b')
+    // Empty carriage. Backlit overhead straps, seat seams and the opposite doors.
+    c.fillStyle=era===2?'#295461':'#6d544e';c.fillRect(x+3,y+h-31,w-6,29)
+    c.fillStyle='#352e37';c.fillRect(x+4,y+h-8,w-8,7)
+    for(let i=7;i<w-6;i+=31){
+      c.fillStyle='#382e3933';c.fillRect(x+i,y+h-31,2,23)
+      c.fillStyle='#ffeacf80';c.fillRect(x+i+2,y+h-31,1,23)
+    }
+    for(let i=30;i<w;i+=84){
+      c.fillStyle='#eee0c6';c.fillRect(x+i,y+17,3,h-18)
+      c.fillStyle='#453d39';c.fillRect(x+i+3,y+17,2,h-18)
     }
     c.fillStyle='#423b3f';c.fillRect(x+w*.54,y,door?1:5,h)
     c.fillStyle='#fff7db30';c.fillRect(x+6,y,w*.23,h)
@@ -46,7 +51,7 @@ export function sideTexture(era){
     pane(x+7,81,57,126,true);pane(x+85,81,54,126,true)
     if(i!==3)pane(x+182,75,256,139,false)
     c.fillStyle='#192639';c.fillRect(x+19,15,104,20)
-    c.fillStyle='#ff9362';c.font='14px sans-serif';c.fillText('잠실나루',x+42,31)
+    c.fillStyle='#ff9362';c.font='14px sans-serif';c.fillText(['성 내','잠실나루','JAMSIL',''][era],x+42,31)
   }
   pane(14,78,64,120,true);pane(1710,75,185,135,false)
   for(let i=294;i<347;i+=7){c.fillStyle='#43465477';c.fillRect(0,i,1920,1)}
@@ -81,7 +86,7 @@ export function deckMap(assets,era){
   const p=canvas(768,2048),c=p.getContext('2d')
   let r=rand(419)
   for(let y=0;y<2048;y+=768)c.drawImage(assets.road,0,y,768,768)
-  c.fillStyle=['#302e44b8','#13243bb9','#181432bf','#233839b6'][era];c.fillRect(0,0,768,2048)
+  c.fillStyle=['#302e44b8','#534c4763','#181432bf','#375b489e'][era];c.fillRect(0,0,768,2048)
   c.globalCompositeOperation='multiply'
   let g=c.createLinearGradient(0,0,768,0)
   ;[[0,'#526280'],[.08,'#b8c6dc'],[.3,'#effbff'],[.76,'#a6afbf'],[1,'#384a67']].forEach(([a,b])=>g.addColorStop(a,b))
@@ -101,5 +106,25 @@ export function deckMap(assets,era){
   line(150,906,167,876,195,892,216,879);line(178,884,167,927,144,964);line(167,927,196,935,209,966)
   c.fillStyle=c.strokeStyle;c.beginPath();c.arc(184,856,12,0,Math.PI*2);c.fill()
   c.fillStyle='#111f32';c.fillRect(0,0,768,4);c.fillStyle='#9ba9af99';c.fillRect(0,5,768,3)
+  c.fillStyle='#e4a440'
+  c.fillRect(343,0,9,2048)
+  c.fillStyle='#e0dbcb'
+  for(let a of [24,37,732])c.fillRect(a,0,5,2048)
+  for(let y=0;y<2048;y+=512)c.fillRect(539,y,6,242)
+  for(let y=0;y<2048;y+=1024){
+    c.fillStyle='#363837';c.fillRect(0,y,768,13)
+    for(let x=0;x<768;x+=12){
+      c.fillStyle='#85858a';c.fillRect(x,y,7,7);c.fillRect(x+4,y+6,7,7)
+    }
+    for(let x of [55,655]){
+      c.fillStyle='#393b3b';c.fillRect(x,y+160,62,117)
+      for(let j=0;j<14;j++){c.fillStyle='#787474';c.fillRect(x+5,y+166+7*j,52,3)}
+    }
+  }
+  for(let j=0;j<24500;j++){
+    let x=r()*768,y=r()*2048
+    c.fillStyle=r()<.6?'#16161646':'#42382928'
+    c.fillRect(x,y,r()*4+1,r()*7+1)
+  }
   return p
 }

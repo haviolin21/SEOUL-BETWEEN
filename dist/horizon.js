@@ -21,9 +21,9 @@ export function halo(c,x,y,r,col,a=1,f=1){
 const W=8192,H=1240,F=W/tau
 const palettes=[
  ['#161a39','#394468','#aa8291','#ffa96d','#f08e63','#ffc37a'],
- ['#06162d','#173961','#948aa9','#ffac90','#ff9870','#ffb076'],
+ ['#243e66','#69859c','#dfb99e','#ffd19a','#ffbe80','#ffb076'],
  ['#111630','#342e67','#9167ad','#fd968e','#ff8492','#66eaff'],
- ['#092934','#306069','#94aba4','#ffe3a8','#ffe098','#ddffc2']
+ ['#1a628c','#55a8ca','#b3d9df','#ffe3b5','#ecd4a6','#ddffc2']
 ]
 // The skyline is a cylindrical environment in angular coordinates. Near objects use real metres.
 export function horizon(era,asset){
@@ -31,9 +31,9 @@ export function horizon(era,asset){
   const rect=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)}
   const sky=gradient(c,H-1130,H,[[0,p[0]],[.48,p[1]],[.77,p[2]],[.93,p[3]],[1,p[4]]])
   rect(0,0,W,H,sky)
-  const sun=W*.5-F*.675,sy=H-169
-  halo(c,sun,H-82,1030,'#ff7c5a',.78,.47)
-  halo(c,sun,sy,485,'#ffbe77',.85,.6)
+  const sun=W*.5-F*.675,sy=H-(era===3?449:191)
+  halo(c,sun,H-82,1170,'#ffac72',era===3?.29:.7,.58)
+  halo(c,sun,sy,570,'#ffcd8f',.83,.76)
   c.globalCompositeOperation='soft-light';c.globalAlpha=.85
   const start=Math.round(sun-.605*W)
   for(let i=-1;i<=1;i++)c.drawImage(asset,start+W*i,H-1700,W,1700)
@@ -148,12 +148,17 @@ export function horizon(era,asset){
     light(x,y,.75+r()*2.5,r()<.8?p[5]:'#a6daff',.72);rect(x,y,1,H-y,'#ffc5765c')
   }
   halo(c,sun,H,630,'#ffaf7a',.24,.34)
+  const haze=era===3?'#a4dacc':era===1?'#ffdbab':'#ffd0c4'
+  rect(0,H-370,W,370,gradient(c,H-370,H,[[0,haze+'00'],[.77,haze+(era===3?'55':'20')],[1,haze+'46']]))
+  halo(c,sun,sy,660,'#ffdeb4',.45)
+  halo(c,sun,sy,289,'#fff4ce',.67)
+  c.fillStyle='#fffef1';c.beginPath();c.arc(sun,sy,15,0,tau);c.fill()
   return pic
 }
 // Screen-space rays hit a cylindrical sky and reflect off a moving river surface.
 const fragmentShader=`
   uniform sampler2D picture;
-  uniform float yaw, focal, level, elapsed;
+  uniform float yaw, focal, level, elapsed, district, era;
   uniform vec2 res;
   varying vec2 vUv;
   float noise(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
@@ -182,6 +187,25 @@ const fragmentShader=`
       col=mix(col*vec3(.8,.87,.94),vec3(.025,.119,.194),.21+min(.69,z*1.33));
       col+=vec3((n*.13+b*.08)*(.45+z));
     }
+    if(district>.5){
+      bool park=abs(district-2.)<.2;
+      vec3 twilight=park?vec3(.256,.129,.185):vec3(.038,.071,.148);
+      float h=max(0.,y);
+      vec3 sky=mix(twilight,vec3(.008,.02,.059),smoothstep(.0,.64,h));
+      col=col*vec3(.147,.152,.204)+sky;
+      vec2 m=vec2(sin(a-.072),h-.284);
+      if(cos(a-.072)>0.){
+        col+=vec3(1.,.85,.58)*(.24*exp(-18.*length(m))+1.-smoothstep(.017,.018,length(m)));
+      }
+      float star=step(.99923,noise(floor(vec2(a,h)*570.)));
+      col+=star*vec3(.55,.57,.51)*smoothstep(.08,.46,h);
+      vec3 mist=era>2.5?vec3(.13,.24,.286):park?vec3(.245,.173,.25):vec3(.12,.167,.235);
+      col=mix(mist,col,smoothstep(-.014,.041,y));
+    }else{
+      vec3 haze=era>2.5?vec3(.63,.8,.82):vec3(.87,.76,.68);
+      float distanceHaze=(1.-smoothstep(.012,.136,abs(sin(a))))*(1.-smoothstep(.012,.103,abs(y)));
+      col=mix(col,haze,distanceHaze*.92);
+    }
     gl_FragColor=vec4(col+(noise(gl_FragCoord.xy)-.5)*.012,1.);
   }`
 export class Atmosphere{
@@ -191,10 +215,10 @@ export class Atmosphere{
     if(!gl||gl.getParameter(gl.MAX_TEXTURE_SIZE)<8192)return
     try{
       const g=new T.WebGLRenderer({canvas:target,context:gl})
-      this.uniforms=Object.fromEntries(['picture','yaw','level','elapsed','focal','res'].map(k=>[k,{value:0}]))
+      this.uniforms=Object.fromEntries(['picture','yaw','level','elapsed','focal','res','district','era'].map(k=>[k,{value:0}]))
       this.scene=new T.Scene();this.cam=new T.Camera()
       this.scene.add(new T.Mesh(new T.PlaneGeometry(2,2), new T.ShaderMaterial({
-        uniforms:this.uniforms,vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader
+        depthWrite:false,depthTest:false,uniforms:this.uniforms,vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader
       })))
       this.gl=g
       g.debug.onShaderError=()=>{this.gl=null}
@@ -202,6 +226,7 @@ export class Atmosphere{
     }catch{this.gl=null}
   }
   set(era){
+    if(this.gl)this.uniforms.era.value=era
     this.image=horizon(era,this.asset);this.old=''
     if(this.gl){
       this.tex?.dispose()
@@ -216,7 +241,7 @@ export class Atmosphere{
       const rw=Math.ceil(w),rh=Math.ceil(h)
       if(gl.domElement.width!==rw||gl.domElement.height!==rh)gl.setSize(rw,rh,false)
       const u=this.uniforms
-      u.yaw.value=yaw;u.focal.value=f;u.level.value=cy;u.elapsed.value=time;u.res.value=new T.Vector2(w,h)
+      u.district.value=0;u.yaw.value=yaw;u.focal.value=f;u.level.value=cy;u.elapsed.value=time;u.res.value=new T.Vector2(w,h)
       gl.render(this.scene,this.cam)
       if(this.gl){c.drawImage(gl.domElement,0,0,w,h);return}
     }

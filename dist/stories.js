@@ -3,7 +3,7 @@ const details=(name,...text)=>({name,text})
 const milestones=list=>list.map((o,i)=>({...o,at:[8,81,167][i]}))
 export const places=[
  {slug:'jamsil',place:'잠실철교',title:'첫차가 지나가면',clock:'05:17',area:'한강',notes,
- guide:'첫차가 지나가면 다른 해의 서울이 펼쳐집니다.',event:'첫차가 다가옵니다.'},
+ guide:'첫차가 지나가면 백 년 뒤의 잠실철교가 펼쳐집니다.',event:'첫차가 다가옵니다.'},
  {slug:'terminal',place:'동서울터미널',title:'마지막 버스',clock:'23:50',area:'강변역',
  guide:'막차가 떠나면 2000년의 승차장으로 돌아갑니다.',event:'잠시 후 1번 승차장에서 막차가 출발합니다.',
  notes:milestones([
