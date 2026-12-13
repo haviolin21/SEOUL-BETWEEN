@@ -31,6 +31,7 @@
  <div class="tools">
   <button id="homeBtn" class="icon ingame" title="첫 화면으로" aria-label="첫 화면으로"><svg><use href="#home"/></svg></button>
   <button id="snap" class="icon ingame" title="사진 찍기 (P)" aria-label="사진 찍기"><svg><use href="#cam"/></svg></button>
+  <button id="tempo" class="icon" aria-label="전환 속도" title="전환 속도" aria-haspopup="dialog" aria-controls="tempoBox"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6.4V12l3.7 2.3"/></svg><span>전환 속도</span></button>
   <button id="sound" class="icon" title="소리 끄기 (M)" aria-label="소리 끄기"><svg><use href="#audio"/></svg></button>
   <button id="how" class="icon" title="조작법과 설정 (H)" aria-label="조작법과 설정"><svg><use href="#help"/></svg></button>
   <button id="expand" class="icon" title="전체 화면 (F)" aria-label="전체 화면"><svg><use href="#full"/></svg></button>
@@ -39,7 +40,7 @@
 <main id="cover">
  <div class="chapter" id="choose"><span>CHAPTER 01</span><i></i><b>잠실철교</b></div>
  <h1>첫차가 지나가면</h1>
- <div class="actions"><button class="primary" id="film"><span class="triangle"></span>네 장면 보기 <small>52초</small></button>
+ <div class="actions"><button class="primary" id="film"><span class="triangle"></span>네 장면 보기 <small>72초</small></button>
  <button id="begin"><svg><use href="#foot"/></svg>직접 걷기</button></div>
 </main>
 <div id="cinema" hidden>
@@ -50,11 +51,12 @@
     <button id="explore"><svg><use href="#foot"/></svg>여기서 걷기</button>
   </div>
 </div>
+<button id="stay" hidden><span id="upcoming"></span><b>머무르기</b></button>
 <div id="eraCue" aria-live="polite"></div>
 <div id="notice" role="status"></div>
 <div class="ingame" id="playtools">
  <button id="walk"><svg><use href="#foot"/></svg><span>자동 산책</span></button>
- <button id="rush">달리기</button>
+ <button id="rush" aria-pressed="false">달리기</button>
 </div>
 <div id="touchpad" class="ingame"><div></div></div>
 <button id="read" hidden>기록 읽기 <kbd>E</kbd></button>
@@ -66,11 +68,38 @@
  </nav>
 </footer>
 <div id="loading">서울의 풍경을 준비하고 있습니다</div>
+<dialog id="tempoBox" aria-labelledby="tempoTitle">
+ <button class="icon close" aria-label="닫기"><svg><use href="#close"/></svg></button>
+ <small>SEOUL, BETWEEN</small>
+ <h2 id="tempoTitle">전환 속도</h2>
+ <fieldset>
+  <legend>산책 중 시간 이동</legend>
+  <div class="choices">
+   <label><input type="radio" name="walkDelay" value="7"><span>7초</span></label>
+   <label><input type="radio" name="walkDelay" value="15" checked><span>15초</span></label>
+   <label><input type="radio" name="walkDelay" value="30"><span>30초</span></label>
+   <label><input type="radio" name="walkDelay" value="0"><span>수동</span></label>
+  </div>
+  <p id="walkHint"></p>
+ </fieldset>
+ <fieldset>
+  <legend>네 장면 보기</legend>
+  <div class="choices">
+   <label><input type="radio" name="tourTime" value="52"><span>52초</span></label>
+   <label><input type="radio" name="tourTime" value="72" checked><span>72초</span></label>
+   <label><input type="radio" name="tourTime" value="92"><span>92초</span></label>
+  </div>
+  <p id="tourHint"></p>
+  <label class="autoNext">다음 장소로 자동 이동<input type="checkbox" id="autoNext" checked></label>
+ </fieldset>
+ <button class="primary done">확인</button>
+</dialog>
 <dialog id="helpBox">
  <button class="icon close" aria-label="닫기"><svg><use href="#close"/></svg></button>
  <small>SEOUL, BETWEEN</small>
  <h2>감상과 산책</h2>
- <p>위에서 원하는 장소를 바로 선택하세요. ‘네 장면 보기’를 누르면 고른 장소에서 16초, 이어지는 세 장소에서 12초씩 머뭅니다. 화면 아래에서 잠시 멈추거나 다음 장면으로 넘어갈 수 있어요.</p>
+ <p>위에서 장소를 고르세요. 시계 모양의 ‘전환 속도’에서 산책 중 연도가 바뀌는 시간과 네 장면을 감상하는 시간을 따로 정할 수 있어요.</p>
+ <p>전환 직전에 ‘머무르기’를 누르면 그 장소의 연도가 그대로 유지됩니다. 다른 곳에서도 계속 직접 선택하려면 전환 속도에서 ‘수동’을 고르세요.</p>
  <p id="guide">첫차가 지나가면 다른 해의 서울이 펼쳐집니다. 아래 연도를 눌러 언제든 시간을 바꿀 수 있어요.</p>
  <dl>
  <div><dt>걷기 · 달리기</dt><dd>W A S D · Shift</dd></div>

@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {CARS,CAR,OPENING,FOLLOWING,duration,ROUTE,cover,trainOrigin,busClock,firstTrain,shot,destinations,orderFrom,stops} from '../dist/sequence.js'
 
-test('Every starting place gets a seven-second opening, with all four places in 52 seconds',()=>{
+test('The original 52-second tour keeps its seven-second opening for every location',()=>{
   for(let i=0;i<4;i++){
     const order=orderFrom(i)
     assert.equal(order[0],i)
@@ -82,10 +82,13 @@ test('The ringed planet stays in the final frame even in portrait',()=>{
 })
 
 import {readFileSync} from 'node:fs'
-test('Displayed film length matches the timeline and settings copy',()=>{
+import {tours,defaults,remap,advance,WalkTimer,preferences} from '../dist/tempo.js'
+test('Initial duration and selectors agree with the default schedule',()=>{
   const html=readFileSync(new URL('../dist/index.html',import.meta.url),'utf8')
-  assert.ok(html.includes('<small>'+duration+'초</small>'))
-  assert.ok(html.includes(OPENING.length+'초, 이어지는 세 장소에서 '+FOLLOWING.length+'초'))
+  assert.ok(html.includes('<small>'+defaults.tour+'초</small>'))
+  assert.ok(html.includes('name="walkDelay" value="'+defaults.walk+'" checked'))
+  assert.ok(html.includes('name="tourTime" value="'+defaults.tour+'" checked'))
+  for(const tour of Object.values(tours))assert.ok(html.includes('name="tourTime" value="'+tour.total+'"'))
 })
 
 test('The cab clears the Jamsil sign and the edge of the frame on phones and desktops',()=>{
@@ -99,4 +102,62 @@ test('The cab clears the Jamsil sign and the edge of the frame on phones and des
     assert.ok(left>0&&right<1000*a,'Train cut off at '+a)
     assert.ok(top>bottom||left>end,'Sign across the windshield at '+a)
   }
+})
+
+test('All tour clocks preserve the dramatic cut, train clearance and consistent total duration',()=>{
+  for(const [k,plan] of Object.entries(tours)){
+    assert.equal(+k,plan.total)
+    assert.equal(plan.opening.length+3*plan.following.length,plan.total)
+    for(const [base,view] of [[OPENING,plan.opening],[FOLLOWING,plan.following]]){
+      assert.equal(advance(0,view.cut,base,view),base.cut)
+      assert.ok(firstTrain(25.6,advance(0,view.cut,base,view),base)<-CARS*CAR)
+      assert.ok(Math.abs(advance(base.cut,view.crossing,base,view)-base.cut-base.crossing)<1e-6)
+      for(let t=0;t<base.length;t+=.04){
+        const actual=remap(t,base,view)
+        assert.ok(Math.abs(remap(actual,view,base)-t)<1e-8)
+        if(t>base.cut&&t<base.cut+base.crossing)assert.ok(Math.abs(actual-view.cut-(t-base.cut))<1e-8)
+        for(const plan2 of Object.values(tours)){
+          const view2=base===OPENING?plan2.opening:plan2.following
+          assert.ok(Math.abs(advance(t,0,base,view2)-t)<1e-8)
+        }
+      }
+      let frame=0
+      for(let i=0;i<view.length*60;i++)frame=advance(frame,1/60,base,view)
+      assert.ok(Math.abs(frame-base.length)<1e-6)
+      assert.equal(advance(frame,5,base,view),base.length)
+    }
+  }
+})
+test('Running and finishing a route do not advance the walk timer',()=>{
+  const timer=new WalkTimer()
+  for(const delay of [7,15,30]){
+    timer.reset(delay)
+    assert.equal(timer.tick(32/4.75),false)
+    assert.equal(timer.tick(delay-32/4.75-.1),false)
+    assert.equal(timer.ready,true)
+    assert.equal(timer.tick(.1),true)
+    assert.equal(timer.tick(40),false)
+  }
+  timer.reset(0)
+  assert.equal(timer.tick(240),false)
+  assert.equal(timer.ready,false)
+})
+test('Looking around, reading near the cut and choosing to stay cannot cause an abrupt switch',()=>{
+  const timer=new WalkTimer()
+  timer.reset(15)
+  timer.tick(14.99)
+  assert.equal(timer.tick(20,true),false)
+  assert.equal(timer.remaining,4)
+  timer.tick(3)
+  timer.giveSpace()
+  assert.equal(timer.tick(3.5),false)
+  timer.reset()
+  assert.equal(timer.tick(300),false)
+  assert.equal(timer.pending,false)
+})
+test('Invalid stored values fall back safely and zero is a valid manual preference',()=>{
+  assert.deepEqual(preferences(null),defaults)
+  assert.deepEqual(preferences({walk:-1,tour:5,next:'false'}),defaults)
+  const manual={walk:0,tour:92,next:false}
+  assert.deepEqual(preferences(manual),manual)
 })

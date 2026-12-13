@@ -1,5 +1,6 @@
 import {flood,carnival,press} from './reveals.js'
-import {OPENING,FOLLOWING,ROUTE,duration,ease,cover,trainOrigin,orderFrom,destinations,firstTrain,busClock,shot} from './sequence.js'
+import {WalkTimer,advance,remap,preferences,tours} from './tempo.js'
+import {OPENING,FOLLOWING,ROUTE,ease,cover,trainOrigin,orderFrom,destinations,firstTrain,busClock,shot} from './sequence.js'
 import {Passage} from './singularity.js'
 import {Bridge} from './bridge.js'
 import {years,clamp,tau} from './horizon.js'
@@ -20,7 +21,43 @@ let active=false,auto=false,run=false,first=true,year=1,bridge,time=0,train=20,s
 let travel=null,prev=0,drag=null,pad=null,jx=0,jy=0,direction=1,nextNote=null,elapsed=0
 let film=null,lens,origin=20,arrival=0
 let pace=OPENING
-$('film').querySelector('small').textContent=duration+'초'
+const timer=new WalkTimer()
+const preferenceKey='seoul-between.tempo.v1'
+let settings=preferences()
+try{settings=preferences(JSON.parse(localStorage.getItem(preferenceKey)))}catch{}
+function viewingPace(){
+  const tour=tours[settings.tour]
+  return film.index===0?tour.opening:tour.following
+}
+function refreshTempo(){
+  const {walk,tour,next}=settings
+  document.querySelector('input[name="walkDelay"][value="'+walk+'"]').checked=true
+  document.querySelector('input[name="tourTime"][value="'+tour+'"]').checked=true
+  $('autoNext').checked=next
+  $('film').querySelector('small').textContent=next?tour+'초':'한 장면씩'
+  $('walkHint').textContent=walk
+    ?'2026년에서 산책을 시작하면 '+walk+'초 뒤에 연도가 바뀝니다. 걸음과 달리기 속도는 그대로예요.'
+    :'산책 중에는 연도가 저절로 바뀌지 않습니다. 화면 하단에서 원하는 연도를 고르세요.'
+  const {opening,following}=tours[tour]
+  $('tourHint').textContent='첫 장소는 '+opening.length+'초, 이후는 각 '+following.length+'초입니다. '+
+    (next?'첫 시간 이동은 '+opening.cut+'초 뒤에 시작됩니다.':'‘다음 장면’을 눌러야 장소가 바뀝니다.')
+}
+function scheduleWalk(delay){
+  timer.reset(delay)
+  $('stay').hidden=true
+  $('upcoming').textContent='잠시 후 '+years[destinations[chapter]]+'년으로 이동'
+}
+function updateTempo(){
+  const walk=Number(document.querySelector('input[name="walkDelay"]:checked').value)
+  const tour=Number(document.querySelector('input[name="tourTime"]:checked').value)
+  const next=$('autoNext').checked
+  if(settings.walk!==walk&&active&&!film&&!travel&&year===1)scheduleWalk(walk)
+  settings=preferences({walk,tour,next})
+  try{localStorage.setItem(preferenceKey,JSON.stringify(settings))}catch{}
+  refreshTempo()
+}
+$('tempoBox').addEventListener('change',updateTempo)
+refreshTempo()
 let limit=1.38,oldMetres=-1,ended=false,looked=false
 const motion=matchMedia('(prefers-reduced-motion: reduce)').matches
 $('bob').checked=!motion
@@ -93,7 +130,8 @@ function clearPassage(){
   $('veil').style.opacity='0'
 }
 function jump(i,manual=true){
-  if(manual)first=!active&&i===1
+  scheduleWalk(0)
+  if(manual&&(!active||i!==year))first=!active&&i===1
   if(travel?.to===i)return
   if(travel)clearPassage()
   if(year===i){frames=0;return}
@@ -176,7 +214,7 @@ function sceneAt(i,continuous=false){
   pace=i===0?OPENING:FOLLOWING
   const clock=id===chapter&&!travel&&year===1?time:0
   syncURL(id)
-  film.index=i;film.done=false
+  film.index=i;film.done=false;film.fade=0
   setupPlace(id)
   time=arrival=clock
   film.fadeIn=continuous
@@ -228,7 +266,7 @@ function explore(){
   leaveFilm();release();first=year===1;looked=true
   p.y=1.62;p.tilt=clamp(p.tilt,-.32,.31)
   if(chapter===1&&year!==3)p.yaw=.19
-  if(chapter&&first)cued=false
+  scheduleWalk(first?settings.walk:0)
   walk(false);prev=performance.now()
   notify(coarse?'왼쪽 원으로 걷고 화면을 끌어 둘러보세요.':'W A S D 로 걷고 화면을 끌어 둘러보세요.',2300)
 }
@@ -236,26 +274,34 @@ function storyBeat(){
   if(!first)return
   if(chapter===0)train=firstTrain(origin,elapsed,pace)
   else if(!cued&&elapsed>=pace.cut*.18){
-    cued=true;sound.cue(chapter,pace.cut*.82)
+    cued=true;sound.cue(chapter,(film?viewingPace():pace).cut*.82)
     if(!film)notify(info().event,2200)
   }
-  if(elapsed>=pace.cut){first=false;jump(destinations[chapter],false)}
+  if(elapsed>=pace.cut){
+    first=false
+    if(film)jump(destinations[chapter],false)
+  }
 }
 function playShot(dt){
-  elapsed+=dt
+  const view=viewingPace()
+  elapsed=advance(elapsed,dt,pace,view)
+  const seconds=remap(elapsed,pace,view)
   pose()
-  $('locations').style.setProperty('--progress',Math.min(1,elapsed/pace.length))
+  $('locations').style.setProperty('--progress',Math.min(1,seconds/view.length))
   storyBeat()
   const last=film.index===film.order.length-1
-  if(elapsed>=pace.length){
-    if(last){render(false);finishFilm()}
-    else sceneAt(film.index+1,true)
-    return true
-  }
+  if(elapsed>=pace.length&&last){render(false);finishFilm();return true}
+  // A held view keeps the water, rain, rides and soundscape alive. A manual
+  // pause still suspends everything. Re-enabling auto advance fades from here.
   if(!travel){
-    const out=last?0:ease(pace.length-.68,pace.length,elapsed)
-    const inside=film.fadeIn?1-ease(0,.75,elapsed):0
-    $('veil').style.opacity=String(Math.max(out,inside))
+    const fading=settings.next&&!last&&seconds>=view.length-.68
+    film.fade=fading?Math.min(.68,film.fade+dt):0
+    const inside=film.fadeIn?1-ease(0,.75,seconds):0
+    $('veil').style.opacity=String(Math.max(ease(0,.68,film.fade),inside))
+    if(elapsed>=pace.length&&film.fade>=.68){
+      sceneAt(film.index+1,true)
+      return true
+    }
   }
   return false
 }
@@ -277,7 +323,9 @@ function reset(){
   sound.channel();clearPassage();frames=0;first=true;cued=false;nextNote=null;$('nextPlace').hidden=true;
   oldMetres=0;$('distance').textContent='0 / '+ROUTE+' m';time=elapsed=count=step=0;ended=looked=false;run=false
   p.x=p.z=0;p.y=1.62;yearNow(1);frameCover()
-  $('veil').style.opacity=0;$('rush').classList.remove('active');$('read').hidden=true
+  $('rush').classList.remove('active');$('rush').setAttribute('aria-pressed','false')
+  scheduleWalk(active&&!film?settings.walk:0)
+  $('veil').style.opacity=0;$('read').hidden=true
   $('notice').classList.remove('show');$('eraCue').classList.remove('show')
   walk(false);release()
 }
@@ -291,6 +339,7 @@ function start(guided){
     document.body.classList.add('playing')
     if(!sound.muted)sound.start().then(icon)
     if(year!==1)first=false
+    scheduleWalk(year===1?settings.walk:0)
     elapsed=0
     notify(guided?'자동으로 걸어갑니다. 화면을 드래그해 주변을 둘러보세요.':coarse?'왼쪽 원으로 이동하고 화면을 끌어 둘러보세요.':'W A S D 로 이동하고 화면을 드래그해 둘러보세요.',2300)
   }
@@ -349,13 +398,25 @@ places.forEach((item,i)=>{
 })
 action('begin',()=>start(false))
 action('walk',()=>walk(!auto));action('homeBtn',home)
-action('rush',()=>{$('rush').classList.toggle('active',run=!run)})
+action('rush',()=>{
+  $('rush').classList.toggle('active',run=!run)
+  $('rush').setAttribute('aria-pressed',String(run))
+})
+action('tempo',()=>show('tempoBox'))
+action('stay',()=>{
+  scheduleWalk(0)
+  notify('이번 산책은 '+years[year]+'년에 머뭅니다.',2100)
+})
 action('how',()=>show('helpBox'));action('expand',fullscreen);action('sound',audio)
 action('read',read);action('snap',photograph)
 $('quality').onchange=layout
 for(let d of document.querySelectorAll('dialog')){
   d.onclick=e=>{if(e.target.closest('.done,.close'))d.close()}
-  d.onclose=()=>{release();sound.pause(!!film?.paused);prev=performance.now();document.activeElement?.blur()}
+  d.onclose=()=>{
+    release()
+    if(timer.ready)timer.giveSpace()
+    sound.pause(!!film?.paused);prev=performance.now();document.activeElement?.blur()
+  }
 }
 uiYears.forEach((btn,i)=>btn.onclick=()=>{btn.blur();jump(i)})
 addEventListener('keydown',e=>{
@@ -423,7 +484,7 @@ function animate(dt){
   const s=down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')+jx
   const speed=run||down('ShiftLeft','ShiftRight')?4.75:1.82
   const oldX=p.x,oldZ=p.z
-  if(!looked&&year===1&&elapsed<pace.cut&&!$('gentle').checked){
+  if(auto&&!looked&&year===1&&elapsed<pace.cut&&!$('gentle').checked){
     const aim=chapter===1?.22:chapter===2?-.125:chapter===3?0:elapsed<1.4?-.012:-.082
     p.yaw+=(aim-p.yaw)*(1-Math.exp(-dt*.82*ease(.25,1.76,elapsed)))
   }
@@ -446,7 +507,7 @@ function animate(dt){
   p.x=clamp(p.x,-3.04,1.97)
   if(p.z>=ROUTE&&!ended){
     p.z=ROUTE;walk(false);ended=true
-    notify('산책을 마쳤습니다. 다른 장소를 골라 보세요.',2800)
+    notify(timer.pending?'산책로 끝입니다. 잠시 머물면 '+years[destinations[chapter]]+'년으로 이동합니다.':'산책을 마쳤습니다. 다른 장소를 골라 보세요.',3100)
   }else if(p.z<ROUTE-1)ended=false
   if(p.z<=0&&auto&&direction===-1){walk(false);notify('출발점에 도착했습니다. R 키로 다시 시작할 수 있어요.')}
   if(p.z<0&&oldZ===0&&f<0&&!keys.has('atStart')){notify('산책로의 시작점입니다. 앞쪽으로 걸어 보세요.');keys.add('atStart')}
@@ -460,15 +521,17 @@ function animate(dt){
   if(Math.round(p.z)!==oldMetres){
     oldMetres=Math.round(p.z);$('distance').textContent=oldMetres+' / '+ROUTE+' m'
   }
-  $('nextPlace').hidden=!ended
   nextNote=info().notes.find(n=>Math.abs(n.at-p.z)<4.5)
+  $('nextPlace').hidden=!ended||!!nextNote
   $('read').hidden=!nextNote
   elapsed+=dt
   if(first)storyBeat()
-  else if(!chapter&&year!==3){
+  else if(!timer.pending&&!chapter&&year!==3){
     train-=dt*17.5
     if(train<p.z-123)train=p.z+134
   }
+  if(timer.tick(dt,!!drag))jump(destinations[chapter],false)
+  $('stay').hidden=!timer.ready||!!drag
 }
 let frames=0,slow=0
 function tick(now){
