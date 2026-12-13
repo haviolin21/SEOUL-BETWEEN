@@ -182,7 +182,7 @@ export function horizon(era,asset,daybreak){
 // Screen-space rays hit a cylindrical sky and reflect off a moving river surface.
 const fragmentShader=`
   uniform sampler2D picture;
-  uniform float yaw, focal, level, elapsed, district, era;
+  uniform float yaw, focal, level, elapsed, district, era, still;
   uniform vec2 res;
   varying vec2 vUv;
   float noise(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
@@ -204,6 +204,7 @@ const fragmentShader=`
       float n=wave(q+vec2(elapsed*.68,elapsed*1.5))-.5;
       n+=.65*(wave(q*2.21-vec2(elapsed*.4,elapsed*1.2))-.5);
       float b=wave(q*vec2(6.,10.)+elapsed)-.5;
+      n*=1.-still*.97;b*=1.-still*.97;
       float scale=.18*sqrt(z)+.018;
       vec2 ref=vec2(s+n*.006*sqrt(z),abs(v*1.15+(n*2.+b*.41)*scale));
       col=texture2D(picture,ref,0.).rgb;
@@ -216,7 +217,12 @@ const fragmentShader=`
         float across=sin(.5*(a+.726))*2.;
         float track=exp(-abs(across+n*.016)/(.009+.086*z));
         float glint=smoothstep(.15,.62,b+.57*n);
-        col+=vec3(1.,.53,.17)*track*(.15+1.35*glint)*exp(-z*2.47);
+        col+=vec3(1.,.53,.17)*track*(.15+1.35*glint)*exp(-z*2.47)*(1.-still*.88);
+        if(still>.01){
+          float rip=wave(vec2(a*56.,z*207.))-.5;
+          vec3 reflection=orbit(col*.49,a+.006*rip,z*1.56+.012*rip);
+          col=mix(col,reflection,still*.93*smoothstep(.012,.062,z));
+        }
       }
     }
     if(district>.5){
@@ -257,7 +263,7 @@ export class Atmosphere{
     if(!gl||gl.getParameter(gl.MAX_TEXTURE_SIZE)<8192)return
     try{
       const g=new T.WebGLRenderer({canvas:target,context:gl})
-      this.uniforms=Object.fromEntries(['picture','yaw','level','elapsed','focal','res','district','era'].map(k=>[k,{value:0}]))
+      this.uniforms=Object.fromEntries(['picture','yaw','level','elapsed','focal','res','district','era','still'].map(k=>[k,{value:0}]))
       this.scene=new T.Scene();this.cam=new T.Camera()
       this.scene.add(new T.Mesh(new T.PlaneGeometry(2,2), new T.ShaderMaterial({
         depthWrite:false,depthTest:false,uniforms:this.uniforms,vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader
@@ -284,7 +290,7 @@ export class Atmosphere{
       const rw=Math.ceil(w),rh=Math.ceil(h)
       if(gl.domElement.width!==rw||gl.domElement.height!==rh)gl.setSize(rw,rh,false)
       const u=this.uniforms
-      u.district.value=0;u.yaw.value=yaw;u.focal.value=f;u.level.value=cy;u.elapsed.value=time;u.res.value=new T.Vector2(w,h)
+      u.still.value=this.still||0;u.district.value=0;u.yaw.value=yaw;u.focal.value=f;u.level.value=cy;u.elapsed.value=time;u.res.value=new T.Vector2(w,h)
       gl.render(this.scene,this.cam)
       if(this.gl){c.drawImage(gl.domElement,0,0,w,h);return}
     }
@@ -311,6 +317,7 @@ export class Atmosphere{
     c.globalAlpha=.72
     for(let y=surface;y<h;y++){
       let d=(y-cy)/f, t=time*.93, a=Math.sin(y*11.12+t)*Math.sin(7.017*y-.72*t)+Math.cos(y*.39+t)*.4
+      a*=1-(this.still||0)*.97
       const sy=cy-f*Math.abs(d*1.14+.053*Math.sqrt(Math.abs(d)+.003)*a)-1
       if(sy>0)c.drawImage(this.frame,22+3.4*a,sy*s,w*s,s,0,y,w,1.15)
     }
@@ -322,16 +329,18 @@ export class Atmosphere{
       const sx=w/2+Math.tan(sunAngle)*f
       for(let i=0;i<340;i++){
         const d=r()**1.7, x=sx+(r()+r()+r()-1.5)*f*(.074+d*.17)
-        c.globalAlpha=(1-d)*.47*r()
+        c.globalAlpha=(1-d)*.47*r()*(1-(this.still||0))
         c.fillStyle=i%2?'#ffb577':'#ffd393'
         c.fillRect(x+Math.sin(time*1.3+i)*3,cy+d*f*.27,1+r()*(5+d*22),.65+r()*.95)
       }
       c.globalAlpha=1
     }
+    c.save();c.globalAlpha=1-(this.still||0)*.93
     for(let i=0;i<2600;i++){
       let d=r()**2,x=r()*w+Math.sin(time*.83+i)*4
       c.fillStyle=i%3?'#142e4926':'#fff1d625'
       c.fillRect(x,cy+d*f*.52,2+r()*28*(d+.2),.4+d*1.1)
     }
+    c.restore()
   }
 }

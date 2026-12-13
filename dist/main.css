@@ -90,14 +90,29 @@ footer{flex-direction:column;gap:15px;bottom:max(3vh,env(safe-area-inset-bottom)
 footer{flex-direction:row;bottom:2vh}nav#years{width:auto}.where{gap:9px}nav#years i{width:18px;flex:none}
 #notice{top:auto;bottom:13%}.playing #touchpad{width:80px;height:80px}#read{bottom:27%}
 }
-#nextPlace{position:absolute;bottom:20%;left:50%;translate:-50% 0;z-index:3;padding:12px 19px;background:#ffdbb3;color:#121f32;border-radius:40px;font-size:15px}
-@media(max-width:760px){#nextPlace{bottom:32%}.chapter{gap:9px}.chapter i{width:28px}.chapter em{font-size:11px;letter-spacing:normal}}
+#finish{position:fixed;bottom:20%;left:50%;translate:-50% 0;z-index:3;display:flex;gap:9px}
+#finish button{border-radius:40px;height:44px;font-size:14px;padding:0 18px;backdrop-filter:blur(10px)}
+#nextPlace{background:#091627b8;border:1px solid #ffffff6b}
+#recap{color:#121f32;background:#ffdbb3;font-weight:600}
+#recap:hover{background:#ffe6cb}#nextPlace:hover{background:#20354a}
+#memory{max-width:454px}
+#noteMeta{display:block;margin:3px 28px 0 0;letter-spacing:.07em;line-height:1.55}
+#noteText{font-size:17px;line-height:1.8;min-height:5.4em}
+#pages{display:flex;flex-direction:column;border-top:1px solid var(--line);margin-top:21px}
+#pages button{font-size:14px;justify-content:flex-start;gap:14px;text-align:left;min-height:44px;border-bottom:1px solid #ffffff1e;color:#c8d1de}
+#pages button:hover{background:#ffffff08}
+#pages button[aria-pressed=true]{color:var(--peach);font-weight:600}
+#pages span{font-size:12px;letter-spacing:.03em;color:inherit;opacity:.86;min-width:33px;font-variant-numeric:tabular-nums}
+#pages span:last-child{margin-left:auto}
+#immerse{flex-shrink:0}
+#immersiveHelp{font-size:13px;line-height:1.5;color:#b9c4d4;margin:-3px 0 17px}
+@media(max-width:760px){#finish{bottom:35%;gap:7px}#finish button{padding:0 12px;font-size:13px}.chapter{gap:9px}.chapter i{width:28px}.chapter em{font-size:11px;letter-spacing:normal}}
 @media(max-width:374px){.chapter i{width:14px}.chapter{gap:7px}.chapter b{letter-spacing:normal}.brand{letter-spacing:.05em}.tools{gap:4px}.playing .tools .icon{width:33px;height:33px}#walk{padding:0 9px}.primary,#begin{padding:0 15px}.playing #playtools{left:3vw}}
 
 body{position:fixed;inset:0}#cover{isolation:isolate}#cover:before{content:"";position:absolute;inset:-82% -42% -45% -78%;background:radial-gradient(ellipse 49% 49% at 49% 50%,#061526b5,#09172874 47%,transparent 100%);z-index:-1;pointer-events:none}
 .economy .icon,.economy #walk,.economy #rush,.economy #begin,.economy .chapter em{backdrop-filter:none;background-color:#101a2a96}.economy #walk.active,.economy #rush.active{background:#ffdbb3}
 
-header,footer,#cover,#playtools,#eraCue,#notice,#read,#nextPlace{position:fixed}
+header,footer,#cover,#playtools,#eraCue,#notice,#read,#finish{position:fixed}
 @media(min-height:580px){
   .editor-preview footer{bottom:max(60px,5vh)}
   .editor-preview #notice{bottom:max(116px,12vh)}
@@ -245,8 +260,14 @@ header,footer,#cover,#playtools,#eraCue,#notice,#read,#nextPlace{position:fixed}
  .brand img{width:25px}
  .playing #playtools{max-width:calc(100vw - 180px - 2*var(--pad))}
 }
+@media(max-width:411px){
+ .playing #walk svg{display:none}
+ .playing #walk{padding:0 7px}
+ .playing .tools{gap:5px}
+}
 @media(max-width:339px){
- .tools{gap:3px}
+ .playing #walk{padding:0 5px}
+ .tools,.playing .tools{gap:3px}
  .tools .icon{width:33px;height:33px}
  #walk svg{display:none}
 }
@@ -254,4 +275,15 @@ header,footer,#cover,#playtools,#eraCue,#notice,#read,#nextPlace{position:fixed}
  #stay{top:calc(max(env(safe-area-inset-top),2vh) + 80px);height:38px}
 }
 #stay:not([hidden])~#notice{opacity:0}
-.crossing #nextPlace{visibility:hidden}
+.crossing #finish{visibility:hidden}
+@media(max-height:550px){#finish{bottom:32%}#finish button{height:38px}}
+@media(max-width:359px){#finish button{font-size:12px;padding:0 9px}}
+@media(prefers-reduced-motion:no-preference){
+  .playing :is(#locations,header,footer,#cinema,#touchpad,#playtools,#rush,#read,#finish){transition:opacity .18s ease}
+  .playing.immersed :is(#locations,header,footer,#cinema,#touchpad,#playtools,#rush,#read,#finish){transition-duration:.72s}
+}
+body.playing.immersed :is(#locations,header,footer,#cinema,#touchpad,#playtools,#rush,#read,#finish){
+  opacity:0!important;pointer-events:none!important
+}
+body.immersed :is(header,footer,#locations,#cinema,#touchpad,#playtools,#finish) *{pointer-events:none!important}
+body.playing.immersed #world{cursor:none}

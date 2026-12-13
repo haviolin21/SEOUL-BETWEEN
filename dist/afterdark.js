@@ -410,6 +410,7 @@ export class AfterDark extends Stage{
   render(s,v,t,elapsed,p){
     const f=p.fold??1
     this.uniforms.fold.value=f
+    this.uniforms.omen.value=p.omen||0
     this.uniforms.fire.value=s.id===2&&this.era===0?firelight(p.since??0):0
     const edge=v.z+10+(1-f*f*(3-2*f))*62
     for(const {coach,i,z} of this.coaches){
@@ -424,8 +425,9 @@ export class AfterDark extends Stage{
       this.bus.visible=u<8.9&&v.z<78
     }
     for(const {hub,tent} of this.rides){
-      hub.rotation.z=this.wild?0:t*.058
-      tent.rotation.y=this.wild?0:t*.16
+      const clock=p.rideTime??t
+      hub.rotation.z=this.wild?0:clock*.058
+      tent.rotation.y=this.wild?0:clock*.16
       for(const child of hub.children)if(child.isGroup)child.rotation.z=-hub.rotation.z
     }
     this.draw(s.base.sky,v,t,0,p.economy)
@@ -441,7 +443,7 @@ export class AfterDark extends Stage{
     }
     if(s.id===2&&this.era===0){
       for(let i=0;i<96;i++){
-        let a=i*tau/96+t*.058
+        let a=i*tau/96+(p.rideTime??t)*.058
         v.glow(-10.8+7.8*Math.cos(a),9.2+7.8*Math.sin(a),33.31,.83,i%4?'#ffca6b':'#ff6659',.57)
       }
     }

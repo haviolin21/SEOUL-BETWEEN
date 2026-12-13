@@ -1,4 +1,17 @@
-import {CAR,CARS,OPENING} from './sequence.js'
+import {CAR,CARS,OPENING,ease} from './sequence.js'
+
+// Fixed sound sources at the riverbank, bus bay, carousel and printing shop.
+// Behind the listener, the same sound loses high frequencies and level.
+const sources=[[-24,17],[5,12],[8.7,16],[-4.2,21]]
+export function acousticScene(id,yaw,x,z,u,remaining,live=true){
+  const [sx,sz]=sources[id]
+  const angle=Math.atan2(sx-x,sz-z)-yaw
+  const forward=.5+.5*Math.cos(angle),distance=Math.hypot(sx-x,sz-z)
+  const volume=(.55+.45*forward)/Math.sqrt(1+(distance/24)**2)
+  const damp=id===1?ease(.04,.89,u):0
+  return {pan:.88*Math.sin(angle),volume,highs:1800+forward*10000,
+    cutoff:16700*Math.exp(-3.81*damp),bed:live?ease(.18,.69,remaining):0}
+}
 // Synthesized soundscape. No external buffers or microphone access.
 export class Soundscape {
   muted=false
@@ -11,11 +24,26 @@ export class Soundscape {
       const buf=this.buf=a.createBuffer(1,a.sampleRate*4,a.sampleRate)
       let f=buf.getChannelData(0)
       for(let i=0;i<f.length;i++)f[i]=Math.random()*2-1
+      this.bed=a.createGain()
+      this.filter=a.createBiquadFilter()
+      this.filter.type='lowpass';this.filter.frequency.value=16700
+      this.filter.Q.value=.35
+      this.bed.connect(this.filter).connect(out)
+      this.local=a.createGain()
+      this.occlusion=a.createBiquadFilter();this.occlusion.type='lowpass'
+      this.focus=a.createStereoPanner()
+      this.local.connect(this.occlusion).connect(this.focus).connect(this.bed)
+      // A faint first reflection crosses the stereo field a few metres later.
+      this.echo=a.createStereoPanner()
+      const delay=a.createDelay(.25),bounce=a.createGain()
+      delay.delayTime.value=.085;bounce.gain.value=.135
+      this.occlusion.connect(delay).connect(bounce).connect(this.echo).connect(this.bed)
       this.channel()
       this.rail=a.createGain();this.rail.gain.value=0
-      this.pan=a.createStereoPanner();this.rail.connect(this.pan).connect(out)
-      this.wind=this.air(370,.19,out)
-      this.air(1250,.012,out)
+      this.pan=a.createStereoPanner();this.rail.connect(this.pan).connect(this.bed)
+      this.wind=this.air(370,.19,this.bed)
+      this.air(1250,.012,this.bed)
+      this.near=this.air(240,.1,this.local)
       this.air(136,.95,this.rail)
       this.air(890,.24,this.rail)
       for(let freq of [55,111,219,442]){
@@ -26,7 +54,7 @@ export class Soundscape {
       this.volume();this.next=a.currentTime+.25
     }catch{this.muted=true}
   }
-  channel(){
+  channel(crossing=false){
     if(!this.a)return
     const old=this.events
     if(old){
@@ -37,7 +65,8 @@ export class Soundscape {
       }else old.disconnect()
     }
     this.events=this.a.createGain()
-    this.events.connect(this.out)
+    this.events.connect(crossing?this.out:this.local||this.out)
+    this.nextLocal=this.a.currentTime+2.6
   }
   pause(stop){
     if(!this.a)return
@@ -60,29 +89,34 @@ export class Soundscape {
     }
     return g
   }
-  tone(freq,gain,decay,delay=0,slide=1){
+  tone(freq,gain,decay,delay=0,slide=1,bus=null){
     let a=this.a,t=a.currentTime+delay,g=a.createGain(),o=a.createOscillator()
     o.frequency.setValueAtTime(freq,t);o.frequency.exponentialRampToValueAtTime(freq*slide,t+decay)
     g.gain.setValueAtTime(.00001,t);g.gain.exponentialRampToValueAtTime(gain,t+Math.min(.09,decay*.18))
     g.gain.exponentialRampToValueAtTime(.00001,t+decay)
-    o.connect(g).connect(this.events||this.out);o.start(t);o.stop(t+decay+.05)
+    o.connect(g).connect(bus||this.events||this.out);o.start(t);o.stop(t+decay+.05)
   }
   step(run,count,water=false){
     if(!this.a||this.muted)return
+    const feet=this.bed||this.out
     if(water){
-      this.air(870,.24,this.out,.34)
-      this.air(2540,.095,this.out,.22,.047)
-      this.tone(218+count%4*26,.028,.16,.08,1.86)
+      this.air(870,.24,feet,.34)
+      this.air(2540,.095,feet,.22,.047)
+      this.tone(218+count%4*26,.028,.16,.08,1.86,feet)
       return
     }
-    this.air(380+Math.random()*140,run?.64:.47,this.out,.22)
-    this.air(2180,.067,this.out,.25,.027)
-    this.tone(116,.07,.14,0,.4)
-    if(run&&count%4===0)this.air(1400,.082,this.out,.68,.07)
+    this.air(380+Math.random()*140,run?.64:.47,feet,.22)
+    this.air(2180,.067,feet,.25,.027)
+    this.tone(116,.07,.14,0,.4,feet)
+    if(run&&count%4===0)this.air(1400,.082,feet,.68,.07)
   }
   shift(duration=OPENING.crossing,id=0){
     if(!this.a||this.muted)return
-    this.channel()
+    this.channel(true)
+    // The impact is centred and bypasses the fading directional soundscape.
+    const bass=[78,95,110,83][id]
+    this.tone(bass,.15,1.07,.012,.43)
+    this.tone(bass*1.98,.049,.69,.023,.62)
     if(id===1){
       this.air(1440,.34,this.out,duration*.93)
       this.air(251,.69,this.out,duration*1.46,duration*.23)
@@ -143,9 +177,39 @@ export class Soundscape {
       }
     }
   }
-  tick(train,era,yaw,live,chapter=0,phase=0){
+  tick(train,era,yaw,live,chapter=0,phase=0,p={},remaining=Infinity){
     if(!this.rail)return
     let t=this.a.currentTime
+    if(this.bed){
+      const u=p.omen||0
+      const scene=acousticScene(chapter,yaw,p.x||0,p.z||0,u,remaining,live)
+      this.bed.gain.setTargetAtTime(scene.bed,t,scene.bed<.8?.034:.17)
+      this.filter.frequency.setTargetAtTime(scene.cutoff,t,.055)
+      this.local.gain.setTargetAtTime(scene.volume,t,.066)
+      this.near.gain.setTargetAtTime([.16,.43,.115,.27][chapter],t,.26)
+      this.occlusion.frequency.setTargetAtTime(scene.highs,t,.05)
+      this.focus.pan.setTargetAtTime(scene.pan,t,.045)
+      this.echo.pan.setTargetAtTime(-scene.pan*.76,t,.095)
+      if(live&&!this.muted&&t>this.nextLocal&&remaining>1.1){
+        this.nextLocal=t+3+Math.random()*3.8
+        if(era===3){
+          this.air(694,.16,this.local,1.79)
+          if(chapter===1)this.tone(216,.026,.83,.19,2.3,this.local)
+        }else if(chapter===0){
+          this.air(1180,.11,this.local,1.85)
+          this.air(520,.16,this.local,1.24,.22)
+        }else if(chapter===1){
+          this.air(460,.24,this.local,.77)
+          this.tone(68,.047,1.86,.03,.91,this.local)
+        }else if(chapter===2){
+          this.tone(784,.019,2.35,0,.998,this.local)
+          this.tone(1175,.009,1.87,.22,1.003,this.local)
+        }else{
+          this.air(1804,.092,this.local,.25)
+          this.tone(129,.045,.22,.11,.52,this.local)
+        }
+      }
+    }
     const tail=-train-CAR*CARS
     let strength=era===3||!live||chapter?0:1/(1+Math.pow(Math.max(0,train/18,tail/6.5),2))
     let g=strength*(.77+.16*Math.cos(t*19)+.07*Math.sin(t*21))

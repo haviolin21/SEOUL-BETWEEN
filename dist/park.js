@@ -89,7 +89,7 @@ function carousel(s,x,z,t){
 }
 export function park(s,t){
   const {v,on,tint}=s
-  const clock=on?t:0
+  const clock=on?s.rideTime??t:0
   for(let side of [-1,1]){
     v.slab(.02,4*side,45*side,-160,385,'#0c1724')
     v.slab(.035,4*side,3.77*side,-160,385,'#948380')

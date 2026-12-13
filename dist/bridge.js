@@ -1,3 +1,4 @@
+import {stillness} from './precursors.js'
 import {planet2d} from './orbit.js'
 import {CAR,CARS,stops} from './sequence.js'
 import {Viaduct} from './viaduct.js'
@@ -223,7 +224,9 @@ export class Bridge {
   render(p,t,train,active){
     const v=this.v,c=v.c
     v.aim(p.x,p.y,p.z,p.yaw,p.tilt,p.w,p.h)
+    const still=this.sky.still=this.era===1?stillness(p.omen||0):0
     if(this.sky.gl){
+      this.sky.uniforms.still.value=still
       try{
         this.structure??=new Viaduct(this)
         this.structure.render(this,v,t,train,p.economy)
@@ -233,7 +236,16 @@ export class Bridge {
       }
     }
     if(!this.sky.gl){
-      this.sky.render(c,v,t);if(this.era===3)planet2d(v);this.river(t);this.floor();this.train(this.era===3?22:train);this.electric()
+      this.sky.render(c,v,t)
+      if(still>0||this.era===3){
+        if(this.era===3)planet2d(v)
+        c.save()
+        c.beginPath();c.rect(0,v.cy+2,v.w,Math.max(0,v.h-v.cy-2));c.clip()
+        c.globalAlpha=this.era===3?.37:.93*still
+        c.translate(0,v.cy);c.scale(1,-.64);c.translate(0,-v.cy)
+        planet2d(v);c.restore()
+      }
+      this.river(t);this.floor();this.train(this.era===3?22:train);this.electric()
       this.railings();this.lamps()
       if(this.era===3){this.wild(t);waterFilm(v,t,L,R,.59)}
     }

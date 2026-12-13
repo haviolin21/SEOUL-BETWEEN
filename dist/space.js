@@ -19,8 +19,9 @@ export class View {
     this.m=this.matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).elements
   }
   vertex(x,y,z,u=0,v=0){
-    if(this.fold&&z>this.z+10){
-      const edge=this.z+10,arc=Math.min(Math.PI,(z-edge)/15)
+    const edge=this.z+10+(this.turnDistance||0)
+    if(this.fold&&z>edge){
+      const arc=Math.min(Math.PI,(z-edge)/15)
       z=edge+(15-y)*Math.sin(arc)-Math.max(0,z-edge-Math.PI*15)
       y=15-(15-y)*Math.cos(arc)
     }

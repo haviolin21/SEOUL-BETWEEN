@@ -1,3 +1,4 @@
+import {relightPark,risingRain} from './precursors.js'
 import {fireworks} from './reveals.js'
 import {AfterDark,coachSide} from './afterdark.js'
 import {waterFilm} from './grove.js'
@@ -210,17 +211,30 @@ export class Night {
       for(let x of [-12,-4,4])v.tex(this.ground,[x,0,z+8],[x+8,0,z+8],[x,0,z],2,Math.abs(z-v.z)<12?6:1)
     }
   }
-  wet(t){
+  wet(t,fold=0){
     let v=this.v,c=v.c,top=Math.round(v.cy),el=this.reflection
     let w=v.w,h=v.h
     if(top<3||top>h-1)return
     if(el.width!==w||el.height!==h){el.width=w;el.height=h}
     let ctx=el.getContext('2d')
-    ctx.drawImage(c.canvas,0,0,w,h)
+    if(fold>0){
+      // Draw the folded street into the reflection only. Reuse the same sign,
+      // brick and shop textures as the straight street above the waterline.
+      const straight=this.straight??=canvas(1,1)
+      if(straight.width!==c.canvas.width||straight.height!==c.canvas.height){
+        straight.width=c.canvas.width;straight.height=c.canvas.height
+      }
+      straight.getContext('2d').drawImage(c.canvas,0,0)
+      v.fold=true;v.turnDistance=(1-fold)*62
+      alley(this,t)
+      v.fold=false;v.turnDistance=0
+      ctx.drawImage(c.canvas,0,0,w,h)
+      c.drawImage(straight,0,0,w,h)
+    }else ctx.drawImage(c.canvas,0,0,w,h)
     if(!this.ripple)this.ripple=canvas(1,1)
-    const rip=this.ripple
-    if(rip.width!==Math.ceil(w*.5)||rip.height!==Math.ceil((h-top)/3)){
-      rip.width=Math.ceil(w*.5);rip.height=Math.ceil((h-top)/3)
+    const rip=this.ripple,interval=fold>0?2:3
+    if(rip.width!==Math.ceil(w*.5)||rip.height!==Math.ceil((h-top)/interval)){
+      rip.width=Math.ceil(w*.5);rip.height=Math.ceil((h-top)/interval)
     }
     let r=rip.getContext('2d')
     r.clearRect(0,0,rip.width,rip.height)
@@ -232,14 +246,20 @@ export class Night {
     c.beginPath()
     for(let q of road)c.lineTo(q[0],q[1])
     c.closePath();c.clip()
-    const amount=this.id===3?.55:this.id===1?.32:.14
-    for(let j=1;j<h-top;j+=3){
-      let y=top-j*.86;if(y<1)break
+    const amount=this.id===3?.55+.41*fold:this.id===1?.32:.14
+    const rowScale=Math.min(.86-.27*fold,(top-1)/(h-top))
+    for(let j=1;j<h-top;j+=interval){
+      let y=top-j*rowScale;if(y<1)break
       let a=Math.sin(j*67.1+t*.8)*Math.sin(j*1.17)*.5+.5
-      r.globalAlpha=amount*(.48+a*.52)*Math.min(1,j/68)
-      r.drawImage(el,0,y,el.width,3,Math.cos(j*3.+a)*a*3.5,(j-1)/3,rip.width,1)
+      r.globalAlpha=amount*(.48+a*.52)*Math.min(1,j/68)*Math.min(1,(y-1)/Math.max(4,top*.19))
+      const shift=Math.cos(j*3.+a)*a*2.6+fold*rip.width*.016*Math.sin(j*.036+t*2)
+      r.drawImage(el,0,y,el.width,interval,shift,(j-1)/interval,rip.width,1.08)
     }
     c.drawImage(rip,0,top,w,h-top)
+    if(fold>0){
+      c.globalAlpha=.39*fold;c.globalCompositeOperation='screen'
+      c.drawImage(rip,0,top,w,h-top)
+    }
     c.restore()
   }
   terminal(t,since){
@@ -325,6 +345,8 @@ export class Night {
   render(p,t,active,elapsed){
     const v=this.v,c=v.c
     v.aim(p.x,p.y,p.z,p.yaw,p.tilt,p.w,p.h)
+    const u=this.era===1?p.omen||0:0
+    this.rideTime=p.rideTime
     if(this.base.sky.gl){
       try{
         this.model??=new AfterDark(this)
@@ -339,7 +361,7 @@ export class Night {
       if(this.id===1)this.terminal(elapsed,p.since??0)
       else if(this.id===2)park(this,t)
       else{v.fold=this.era===2;alley(this,t);v.fold=false}
-      if(!p.economy)this.wet(t)
+      if(!p.economy||this.id===3&&u>0)this.wet(t,this.id===3?u*u*(3-2*u):0)
       else if(this.on){
         // Keep light pools when the device cannot afford the canvas reflection pass.
         for(let j of this.order(7,2,32)){
@@ -352,12 +374,16 @@ export class Night {
     }
     if(this.id===1&&this.era!==3){
       const n=rand(437),k=163
+      c.save();c.globalAlpha=1-clamp(4*u,0,1)
       for(let i=0;i<k;i++){
         let a=n(),x=(n()*v.w*1.6-t*24+v.w*800)%v.w,y=(n()*v.h+t*(360+a*174))%v.h
         if(x<v.w*.72)continue
         c.fillStyle='#d9ffff32';c.fillRect(x,y,.72,a*13)
       }
+      c.restore()
+      if(u>0)risingRain(v,u,p.economy)
     }
+    if(this.id===2&&u>0)relightPark(v,u,p.rideTime??t,!!this.base.sky.gl)
     if(this.id===2&&this.era===0)fireworks(v,p.since)
     if(this.id===1&&this.era===3){
       c.save();c.globalCompositeOperation='screen'

@@ -6,7 +6,7 @@ export const vertex=`
   varying vec3 wp, N, base;
   varying float style;
   varying vec2 st;
-  uniform float clock,age,district,fold;
+  uniform float clock,age,district,fold,pass,omen;
   void main(){
     vec4 p=modelMatrix*vec4(position,1.);
     if(finish>2.5 && finish<3.5){
@@ -15,9 +15,12 @@ export const vertex=`
       p.z+=wind*uv.y*.019;
     }
     vec3 worldNormal=mat3(modelMatrix)*normal;
-    if(district>2.5 && age>1.5 && age<2.5){
+    bool future=age>1.5 && age<2.5;
+    bool inMirror=pass>.5 && pass<1.5 && abs(age-1.)<.1 && omen>0.;
+    if(district>2.5 && (future || inMirror)){
       // Roll the entire street around a horizontal axis ahead of the viewer.
-      float edge=cameraPosition.z-10.-(1.-smoothstep(0.,1.,fold))*62.;
+      float k=inMirror?smoothstep(.0,.86,omen):smoothstep(0.,1.,fold);
+      float edge=cameraPosition.z-10.-(1.-k)*62.;
       float bend=clamp((edge-p.z)/15.,0.,3.141593);
       float beyond=max(0.,edge-p.z-47.12389);
       if(bend>0.){
@@ -184,7 +187,7 @@ export const fragment=`
 
 // Ambient night exposure, pools cast by local lights and irregular reflections.
 export const nocturne=`
-  uniform float clock, age, pass, level, district, fire;
+  uniform float clock, age, pass, level, district, fire, omen;
   uniform sampler2D grain, atlas, river, road;
   uniform vec2 dims;
   varying vec3 wp, N, base;
@@ -230,13 +233,26 @@ export const nocturne=`
       float warp=texture2D(grain,wp.xz*vec2(.45,2.1)+clock*vec2(.027,.041)).r-.52;
       float damp=smoothstep(.18,.53,texture2D(road,wp.xz*.095).r+.14*noise);
       uv+=vec2(.015,.094)*warp+(old?.021:.17)*grit*vec2(.25,1.);
+      float preFold=district>2.5?smoothstep(.02,.64,omen):0.;
+      uv.x+=preFold*.014*sin(uv.y*47.+clock*3.);
       vec3 mirror=texture2D(river,clamp(uv,.001,.999)).rgb;
+      mirror*=mix(vec3(1.),vec3(.83,1.45,1.71),preFold);
       float shine=old?.64+rim*.21:(park?.21:terminal?.38:.56)*(.4+.39*rim+.64*damp);
       col=base*s.rgb*(.79+noise)*light*(.61+.72*grit);
       if(!old)col+=bulb*reach*.133;
-      col=mix(col,mirror,clamp(shine,.08,.89));
+      col=mix(col,mirror,clamp(shine+preFold*(.18+.18*damp),.08,.93));
       if(old)col+=vec3(.011,.047,.049);
       col*=.58+.42*smoothstep(0.,1.,abs(abs(x)-(terminal?4.7:3.95)));
+    }
+    if(park && omen>0.){
+      float wake=smoothstep(.3,.49,omen-.4*fract(.08*z+.03*x));
+      col*=1.-smoothstep(.02,.31,omen)*(1.-wake)*.73;
+      col+=vec3(.32,.126,.031)*wake*reach;
+    }
+    if(terminal && omen>0.){
+      col*=mix(vec3(1.),vec3(.47,.93,1.24),smoothstep(.05,.96,omen));
+      float caustic=abs(.5*sin(z*1.4+clock*2.+x)+.5*cos(x*2.5+clock+y));
+      col+=vec3(.12,.36,.39)*pow(caustic,9.)*omen*omen;
     }
     if(park&&age<.5){
       float glow=fire*(.32+.68*max(0.,dot(n,normalize(vec3(-.28,.88,-.38)))));

@@ -44,20 +44,26 @@ export function shot(id,t,aspect,reduced,pace=OPENING){
   const v=reduced?1:ease(cut+crossing*.56,length-.64,t)
   switch(id){
     case 0:{
-      const turn=ease(cut*.62,cut,t)
+      const turn=ease(cut*.48,cut*.91,t)
       // The brief change in camera direction is completely occluded by the lens.
       // Hold that framing until the captured frame has been fully released.
       const sweep=reduced?1:ease(cut+crossing,length-1.64,t)
       return {x:-.52*u-.74*sweep,y:1.62+.012*u+.32*sweep,z:0,
-        yaw:after?mix(-.50,portrait?-.945:-.896,sweep):mix(start.yaw,.207,u)-.269*turn,
-        tilt:after?.094+.08*sweep:mix(start.tilt,.049,u)-.027*turn}
+        yaw:after?mix(-.50,portrait?-.945:-.896,sweep):mix(mix(start.yaw,.18,u),-.922,turn),
+        tilt:after?.094+.08*sweep:mix(mix(start.tilt,.049,u),-.116,turn)}
     }
-    case 1:
-      return {x:.80*u,y:1.62-.06*u-.23*v,z:3.4*u,yaw:mix(start.yaw,.57,u)+.23*v,tilt:.062+.017*pan+.276*v}
+    case 1:{
+      // Follow the departing coach, then return to the puddles on the platform.
+      // The submerged camera takes over when the crest covers the frame.
+      const turn=after?0:ease(cut*.46,cut*.86,t)
+      const bearing=mix(start.yaw,.57,u)
+      return {x:.80*u-.28*turn,y:1.62-.06*u-.23*v,z:3.4*u,
+        yaw:mix(bearing,portrait?.037:.105,turn)+.23*v,tilt:.062+.017*pan-.157*turn+.276*v}
+    }
     case 2:
       return {x:-1.34*u,y:1.62+6.3*v,z:6.8*u,yaw:mix(start.yaw,-.33,pan)-.045*v,tilt:.084+.153*pan-.055*v}
     case 3:{
-      const down=ease(.06*cut,.44*cut,t),up=ease(.43*cut,cut,t)
+      const down=ease(.06*cut,.44*cut,t),up=ease(.90*cut,cut+.45*crossing,t)
       return {x:-.34*pan,y:1.62-.94*down+.97*up,z:0,yaw:mix(start.yaw,0,pan),
         tilt:.077-.32*down+.383*up+(portrait?.58:.39)*v}
     }
