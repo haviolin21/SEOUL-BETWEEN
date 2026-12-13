@@ -1,6 +1,11 @@
-import {Bridge,notes} from './bridge.js'
+import {Bridge} from './bridge.js'
 import {years,clamp,tau} from './horizon.js'
 import {Soundscape} from './sound.js'
+import {Night} from './night.js'
+import {places} from './stories.js'
+const fromHash=()=>Math.max(0,places.findIndex(item=>item.slug===location.hash.slice(1)))
+let chapter=fromHash(),night,cued=false
+const info=()=>places[chapter]
 const $=id=>document.getElementById(id)
 const world=$('world'),c=world.getContext('2d',{alpha:false})
 const load=async file=>{const img=new Image();img.src='assets/'+file+'.webp';await img.decode();return img}
@@ -19,10 +24,34 @@ function notify(text,ms=3300,id='notice'){
   el.textContent=text;el.classList.add('show')
   clearTimeout(notices.get(id));notices.set(id,setTimeout(()=>{el.classList.remove('show');el.textContent=''},ms))
 }
+function render(markers){
+  if(chapter)night.render(p,time,markers,active?elapsed:0)
+  else bridge.render(p,time,train,markers)
+}
+function setupPlace(){
+  chapter=fromHash()
+  const place=info()
+  document.title='SEOUL, BETWEEN · '+place.title
+  world.setAttribute('aria-label',place.place+'의 산책로')
+  document.querySelector('h1').textContent=place.title
+  $('choose').querySelector('span').textContent='CHAPTER 0'+(chapter+1)
+  $('choose').querySelector('b').textContent=place.place
+  $('area').textContent='서울, '+place.area
+  $('clock').textContent=place.clock
+  $('guide').textContent=place.guide+' 아래 연도를 눌러 언제든 시간을 바꿀 수 있어요.'
+  $('nextPlace').textContent='다음 장소 · '+places[(chapter+1)%places.length].place
+  for(let [i,button] of [...$('choices').children].entries()){
+    if(chapter===i)button.setAttribute('aria-current','location')
+    else button.removeAttribute('aria-current')
+  }
+  home()
+}
 function layout(){
   p.w=innerWidth;p.h=innerHeight
   let q=$('quality').value
-  let d=q==='low'?.79:Math.min(devicePixelRatio,q==='auto'?limit:2,Math.sqrt(3900000/(p.w*p.h)))
+  let d=q==='low'?.73:Math.min(devicePixelRatio,q==='auto'?limit:2,Math.sqrt(3900000/(p.w*p.h)))
+  p.economy=d<.85
+  document.body.classList.toggle('economy',p.economy)
   world.width=Math.round(p.w*d);world.height=Math.round(p.h*d)
   c.setTransform(world.width/p.w,0,0,world.height/p.h,0,0)
   if(!active)frameCover()
@@ -31,10 +60,15 @@ function layout(){
 function frameCover(){
   let a=p.w/p.h
   p.yaw=-clamp(a*.186,.168,.345);p.tilt=a<.9?-.043:.003
+  if(chapter){
+    p.yaw=chapter===1?(a<.9?.235:.027):chapter===2?(a<.9?-.188:-.061):-.038
+    p.tilt=chapter===1?.062:chapter===2?.084:.077
+  }
   train=Math.max(16,Math.min(37,30/a))
 }
 function yearNow(i){
   if(bridge.era!==i)bridge.setYear(i)
+  if(chapter&&(night.id!==chapter||night.era!==i))night.set(chapter,i)
   year=i
   uiYears.forEach((btn,n)=>btn.setAttribute('aria-pressed',String(n===i)))
 }
@@ -76,7 +110,8 @@ function resetPad(){
 }
 function release(){keys.clear();resetPad();drag=null}
 function reset(){
-  frames=0;first=true;travel=null;time=elapsed=count=step=0;ended=looked=false;run=false
+  frames=0;first=true;travel=null;cued=false;nextNote=null;$('nextPlace').hidden=true;
+  oldMetres=0;$('distance').textContent='0 / 180 m';time=elapsed=count=step=0;ended=looked=false;run=false
   p.x=p.z=0;p.y=1.62;frameCover()
   $('veil').style.opacity=0;$('rush').classList.remove('active');$('read').hidden=true
   $('notice').classList.remove('show');$('eraCue').classList.remove('show')
@@ -118,9 +153,9 @@ async function fullscreen(){
 function show(id){release();$(id).showModal()}
 function read(){
   const n=nextNote
-  if(!n){notify('왼쪽 난간에 빛나는 금빛 표식 가까이로 가 보세요.');return}
+  if(!n){notify('산책로 왼쪽의 금빛 표식에 다가가 보세요.');return}
   const d=$('memory')
-  d.querySelector('small').textContent=years[year]+' · 잠실철교 '+n.at+' m'
+  d.querySelector('small').textContent=years[year]+' · '+info().place+' '+n.at+' m'
   d.querySelector('h2').textContent=n.name
   d.querySelector('p').textContent=n.text[year];show('memory')
 }
@@ -128,15 +163,26 @@ function photograph(){
   if(!active||document.querySelector('dialog[open]'))return
   const d=$('photo'),save=d.querySelector('a'),now=years[year]
   // Only capture the scenery. Dialog dismissal and export have independent lifetimes.
-  bridge.render(p,time,train,false)
+  render(false)
   try{
     const photo=world.toDataURL('image/jpeg',.95)
     if(photo.length<30)throw new Error('empty photo')
-    d.querySelector('img').src=save.href=photo;save.download='Seoul-Between-'+now+'-'+Math.round(p.z)+'m.jpg'
+    d.querySelector('img').src=save.href=photo;save.download='Seoul-Between-'+info().slug+'-'+now+'-'+Math.round(p.z)+'m.jpg'
     show('photo')
   }catch{notify('사진을 만들 수 없습니다. 그래픽 품질을 낮춰 보세요.')}
 }
 function action(id,fn){$(id).addEventListener('click',e=>{e.currentTarget.blur();fn()})}
+action('choose',()=>show('placesBox'))
+action('nextPlace',()=>{location.hash=places[(chapter+1)%places.length].slug})
+places.forEach((item,i)=>{
+  const button=document.createElement('button')
+  button.innerHTML='<small>0'+(i+1)+'</small><span>'+item.place+'<em>'+item.title+'</em></span><time>'+item.clock+'</time>'
+  button.onclick=()=>{
+    $('placesBox').close()
+    if(i!==chapter)location.hash=item.slug
+  }
+  $('choices').append(button)
+})
 action('begin',()=>start(false));action('tour',()=>start(true))
 action('walk',()=>walk(!auto));action('homeBtn',home)
 action('rush',()=>{$('rush').classList.toggle('active',run=!run)})
@@ -201,14 +247,14 @@ function animate(dt){
   const speed=run||down('ShiftLeft','ShiftRight')?4.75:1.82
   const oldX=p.x,oldZ=p.z
   if(!looked&&elapsed<3.9){
-    const aim=elapsed<1.4?-.012:-.082
+    const aim=chapter===1?.22:chapter===2?-.125:chapter===3?0:elapsed<1.4?-.012:-.082
     p.yaw+=(aim-p.yaw)*(1-Math.exp(-dt*1.55))
   }
   if(auto){
     p.z+=dt*direction*speed
     p.x+=(-1.02-p.x)*(1-Math.exp(-dt*.63))
     if(!looked&&elapsed>=3.9){
-      let a=direction<0?-Math.PI+.23:-.24-.19*Math.sin(elapsed*.184)
+      let a=direction<0?-Math.PI+.23:chapter?.063-.14*Math.sin(elapsed*.31):-.24-.19*Math.sin(elapsed*.184)
       p.yaw+=(a-p.yaw)*(1-Math.exp(-dt*.47))
     }
   }else{
@@ -233,10 +279,18 @@ function animate(dt){
   if(Math.round(p.z)!==oldMetres){
     oldMetres=Math.round(p.z);$('distance').textContent=oldMetres+' / 180 m'
   }
-  nextNote=notes.find(n=>Math.abs(n.at-p.z)<5.4)
+  $('nextPlace').hidden=!ended
+  nextNote=info().notes.find(n=>Math.abs(n.at-p.z)<5.4)
   $('read').hidden=!nextNote
   elapsed+=dt
-  if(year!==3){
+  if(chapter){
+    if(first&&!cued&&elapsed>1.32){
+      cued=true
+      sound.cue(chapter)
+      notify(info().event,3100)
+    }
+    if(first&&elapsed>7.2){first=false;jump(chapter===3?2:0,false)}
+  }else if(year!==3){
     train-=dt*(elapsed<2?3+elapsed*1.78:15.8)
     if(first&&train-p.z<-63){first=false;jump(2,false)}
     if(train<p.z-343)train=p.z+204
@@ -248,25 +302,34 @@ function tick(now){
   if(document.hidden)return
   let modal=!!document.querySelector('dialog[open]')
   if(now-prev<(!active&&!travel?60:($('quality').value==='low'?32:14)))return
-  const dt=clamp((now-prev)/1000,.001,.12);prev=now
+  const gap=(now-prev)/1000
+  const dt=clamp(gap,.001,auto?.4:.16);prev=now
   if(modal){sound.tick(0,year,p.yaw,false);return}
   if(!active&&motion&&!travel&&frames>0)return
   time+=dt
   if(active)animate(dt)
-  shifting(dt)
-  sound.tick(train-p.z,year,p.yaw,active)
-  bridge.render(p,time,train,active)
+  shifting(Math.min(gap,.38))
+  sound.tick(chapter?500:train-p.z,year,p.yaw,active,chapter)
+  render(active)
   frames++
-  if(active&&$('quality').value==='auto'&&frames>20){
-    slow=dt>.047?slow+1:Math.max(0,slow-1)
-    if(slow>=12&&limit>.86){slow=0;limit=Math.max(.86,limit-.22);layout()}
+  if(active&&$('quality').value==='auto'&&frames>2&&limit>.78){
+    slow=gap>.052?slow+(gap>.12?3:1):Math.max(0,slow-1)
+    if(slow>=9){
+      slow=0;limit=gap>.12?.78:Math.max(.78,Math.min(limit,devicePixelRatio)-.22);layout()
+    }
   }
 }
 async function init(){
   const [sky,road,concrete]=await Promise.all(['sky','asphalt','concrete'].map(load))
-  bridge=new Bridge(c,{sky,road,concrete});layout()
+  bridge=new Bridge(c,{sky,road,concrete})
+  night=new Night(bridge)
+  setupPlace();layout()
+  addEventListener('hashchange',()=>{
+    document.querySelector('dialog[open]')?.close()
+    setupPlace();render(false)
+  })
   addEventListener('resize',layout)
-  bridge.render(p,0,train,false)
+  render(false)
   $('loading').remove();prev=performance.now();requestAnimationFrame(tick)
 }
 init().catch(error=>{

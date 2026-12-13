@@ -33,11 +33,12 @@ export class Soundscape {
     source.buffer=this.buf;source.loop=!duration;filter.type='lowpass';filter.frequency.value=freq
     g.gain.value=level
     source.connect(filter).connect(g).connect(bus)
+    source.start(t,Math.random()*2)
     if(duration){
       g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(level,t+.012)
       g.gain.exponentialRampToValueAtTime(.0001,t+duration);source.stop(t+duration+.05)
     }
-    source.start(t,Math.random()*2);return g
+    return g
   }
   tone(freq,gain,decay,delay=0,slide=1){
     let a=this.a,t=a.currentTime+delay,g=a.createGain(),o=a.createOscillator()
@@ -57,7 +58,22 @@ export class Soundscape {
     if(!this.a||this.muted)return
     ;[329.63,493.88,659.25].forEach((f,i)=>this.tone(f,.052,2.5,i*.16))
   }
-  tick(train,era,yaw,live){
+  cue(chapter){
+    if(!this.a||this.muted)return
+    if(chapter===1){
+      this.tone(494,.064,.7);this.tone(392,.057,1.15,.41)
+      this.air(198,.55,this.out,4,.89);this.tone(71,.086,4.1,.77,1.62)
+    }else if(chapter===2){
+      const melody=[784,659,523,587,659,392,440,523,392]
+      melody.forEach((f,i)=>this.tone(f,.056,1.44,i*.51))
+    }else if(chapter===3){
+      for(let i=0;i<11;i++){
+        this.tone(i%2===0?132:168,.043,.123,i*.4,.65)
+        this.air(2180,.062,this.out,.29,i*.4+.023)
+      }
+    }
+  }
+  tick(train,era,yaw,live,chapter=0){
     if(!this.rail)return
     let t=this.a.currentTime
     let strength=era===3||!live?0:1/(1+Math.pow(Math.max(0,train,-train-168)/23,2))
@@ -66,7 +82,7 @@ export class Soundscape {
     this.pan.pan.setTargetAtTime(Math.cos(yaw)*.7,t,.16)
     this.wind.gain.setTargetAtTime(.14+.037*Math.sin(t*.58),t,.1)
     if(t>this.next&&!this.muted&&live){
-      const key=[.89,1,1.125,.75][era]
+      const key=[.89,1,1.125,.75][era]*[1,.75,1.5,.667][chapter]
       const f=[220,329.63,493.88,440,293.66,329.63,246.94,220][Math.floor(t/3)%8]
       this.tone(f*key,.023,6)
       this.tone(f*1.5*key,.009,4,.23)

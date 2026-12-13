@@ -91,7 +91,9 @@ export class View {
     }
     ctx.closePath();ctx.clip()
     ctx.transform(p,q,r,s,a[0]-p*a[3]-r*a[4],a[1]-q*a[3]-s*a[4])
-    ctx.drawImage(img,0,0);ctx.restore()
+    const x0=Math.min(a[3],b[3],c[3]),x1=Math.max(a[3],b[3],c[3])
+    const y0=Math.min(a[4],b[4],c[4]),y1=Math.max(a[4],b[4],c[4])
+    ctx.drawImage(img,x0,y0,x1-x0,y1-y0,x0,y0,x1-x0,y1-y0);ctx.restore()
   }
   tex(img,a,b,d,nu=1,nv=1){
     let pt=(u,v)=>this.vertex(a[0]+(b[0]-a[0])*u+(d[0]-a[0])*v,a[1]+(b[1]-a[1])*u+(d[1]-a[1])*v,a[2]+(b[2]-a[2])*u+(d[2]-a[2])*v,u*img.width,v*img.height)

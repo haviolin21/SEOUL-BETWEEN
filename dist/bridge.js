@@ -200,9 +200,9 @@ export class Bridge {
       }
     }
   }
-  trace(t){
+  trace(t,list=notes){
     const v=this.v
-    for(let {at} of notes){
+    for(let {at} of list){
       v.tube([L+.18,0,at],[L+.18,1.32,at],.083,shade)
       v.tube([L+.18,.87,at],[L+.18,1.38,at],.136,'#876b55')
       v.glow(L+.18,1.4,at,.92,'#ffbe61',.5+.24*Math.sin(t*2))

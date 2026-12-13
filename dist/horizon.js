@@ -210,7 +210,7 @@ export class Atmosphere{
       this.uniforms.picture.value=this.tex
     }
   }
-  render(c,{yaw,f,cy,w,h},time){
+  render(c,{yaw,f,cy,w,h},time,water=true){
     if(this.gl){
       const gl=this.gl
       const rw=Math.ceil(w),rh=Math.ceil(h)
@@ -237,6 +237,7 @@ export class Atmosphere{
     }
     const s=Math.min(1.5,devicePixelRatio)
     c.drawImage(this.frame,22,0,w*s,h*s,0,0,w,h)
+    if(!water)return
     const surface=Math.max(0,Math.floor(cy))
     c.fillStyle='#09223a';c.fillRect(0,surface,w,h-surface)
     c.globalAlpha=.72
