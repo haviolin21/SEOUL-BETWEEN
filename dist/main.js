@@ -1,5 +1,5 @@
 import {flood,carnival,press} from './reveals.js'
-import {CROSSING,SHOT,CUT,ROUTE,orderFrom,destinations,firstTrain,shot} from './sequence.js'
+import {OPENING,FOLLOWING,ROUTE,duration,ease,cover,trainOrigin,orderFrom,destinations,firstTrain,busClock,shot} from './sequence.js'
 import {Passage} from './singularity.js'
 import {Bridge} from './bridge.js'
 import {years,clamp,tau} from './horizon.js'
@@ -19,6 +19,8 @@ const sound=new Soundscape(),keys=new Set()
 let active=false,auto=false,run=false,first=true,year=1,bridge,time=0,train=20,step=0,count=0
 let travel=null,prev=0,drag=null,pad=null,jx=0,jy=0,direction=1,nextNote=null,elapsed=0
 let film=null,lens,origin=20,arrival=0
+let pace=OPENING
+$('film').querySelector('small').textContent=duration+'초'
 let limit=1.38,oldMetres=-1,ended=false,looked=false
 const motion=matchMedia('(prefers-reduced-motion: reduce)').matches
 $('bob').checked=!motion
@@ -34,7 +36,7 @@ function render(markers){
   if(chapter){
     p.since=time-arrival
     p.fold=travel&&!travel.gentle&&year===2&&travel.to===2?clamp((travel.age-.5)*2,0,1):1
-    night.render(p,time,markers,active?elapsed:0)
+    night.render(p,time,markers,active?busClock(elapsed,pace):0)
   }
   else bridge.render(p,time,train,markers)
 }
@@ -66,22 +68,17 @@ function layout(){
   world.width=Math.round(p.w*d);world.height=Math.round(p.h*d)
   c.setTransform(world.width/p.w,0,0,world.height/p.h,0,0)
   if(!active)frameCover()
-  if(film?.paused){pose(elapsed);drawScene()}
+  if(film?.paused){pose();drawScene()}
   frames=0
 }
 function frameCover(){
   let a=p.w/p.h
-  p.z=p.x=0
-  p.yaw=-clamp(a*.186,.168,.345);p.tilt=a<.9?-.043:.003
-  if(chapter){
-    p.yaw=chapter===1?(a<.9?.235:.027):chapter===2?(a<.9?-.188:-.061):-.038
-    p.tilt=chapter===1?.062:chapter===2?.084:.077
-  }
+  Object.assign(p,cover(chapter,a))
   if(year===3&&!chapter){p.yaw=a<.9?-.94:-.75;p.tilt=.135}
   if(year===2&&chapter===3)p.tilt=a<.9?.54:.34
   if(year===3&&chapter===1){p.yaw=.76;p.tilt=.27;p.z=3.41;p.x=.51}
   if(year===0&&chapter===2)p.tilt=.17
-  origin=train=Math.max(16,Math.min(37,30/a))
+  origin=train=trainOrigin(a)
 }
 function yearNow(i){
   if(chapter&&bridge.structure){bridge.structure.dispose();bridge.structure=null}
@@ -101,7 +98,7 @@ function jump(i,manual=true){
   if(travel)clearPassage()
   if(year===i){frames=0;return}
   const gentle=$('gentle').checked
-  const duration=gentle?.52:manual?1.34:CROSSING
+  const duration=gentle?.82:manual?1.75:pace.crossing
   travel={to:i,age:0,changed:false,manual,gentle,duration}
   if(!gentle){
     if(chapter<2){render(false);lens.capture(world)}
@@ -112,12 +109,14 @@ function jump(i,manual=true){
 }
 function shifting(dt){
   if(!travel)return
-  const v=travel.age=Math.min(1,travel.age+dt/travel.duration)
-  if(travel.gentle)$('veil').style.opacity=String(.7*Math.sin(Math.PI*v)**2)
+  // The automatic cut is tied to the same clock as the camera and train.
+  const phase=film&&!travel.manual?(elapsed-pace.cut)/travel.duration:travel.age+dt/travel.duration
+  const v=travel.age=clamp(phase,0,1)
+  if(travel.gentle)$('veil').style.opacity=String(Math.sin(Math.PI*v)**2)
   if(v>=.5&&!travel.changed){
     travel.changed=true
     yearNow(travel.to)
-    if(film)pose(CUT+CROSSING*.51)
+    if(film)pose()
     else if(!active)frameCover()
     else if(year===3)train=p.z+19
     else if(travel.manual)train=p.z+52
@@ -125,8 +124,8 @@ function shifting(dt){
   }
   if(v>=1){
     clearPassage()
-    if(active)notify(years[year],1550,'eraCue')
-    if(film)caption()
+    if(film){caption();$('cinema').classList.add('arrived')}
+    else if(active)notify(years[year],1850,'eraCue')
   }
 }
 function drawScene(){
@@ -139,7 +138,7 @@ function drawScene(){
   }
   else{
     render(false)
-    if(chapter===2)carnival(c,p.w,p.h,t)
+    if(chapter===2)carnival(c,p.w,p.h,t,bridge.v.point(-10.8,9.2,34))
     else{if(t<.5)lens.capture(world);press(c,p.w,p.h,t,lens.frame)}
   }
 }
@@ -150,15 +149,20 @@ function changeLocation(i){
   if(film){sceneAt(film.order.indexOf(i));return}
   if(chapter===i)return
   const moving=auto
-  syncURL(i);setupPlace(i)
+  pace=OPENING;syncURL(i);setupPlace(i)
   if(active)walk(moving)
   drawScene();prev=performance.now()
 }
 function caption(){
-  $('subtitle').textContent=info().place+'　·　'+years[year]+'　/　'+info().clock
+  $('placeLabel').textContent=info().place
+  $('yearLabel').textContent=years[year]
+  $('timeLabel').textContent=info().clock
 }
-function pose(t){
-  Object.assign(p,shot(chapter,t,p.w<p.h,$('gentle').checked))
+function pose(){
+  // With reduced motion the swap takes place under a shorter, unanimated fade.
+  const gentle=$('gentle').checked
+  const point=gentle?(year===1?0:pace.length):elapsed
+  Object.assign(p,shot(chapter,point,p.w/p.h,gentle,pace))
 }
 function pauseFilm(paused){
   film.paused=paused
@@ -167,14 +171,20 @@ function pauseFilm(paused){
   $('transport').setAttribute('d',paused?'M7 5v14l11-7Z':'M8 5v14M16 5v14')
   sound.pause(paused);prev=performance.now()
 }
-function sceneAt(i){
+function sceneAt(i,continuous=false){
   const id=film.order[i]
+  pace=i===0?OPENING:FOLLOWING
+  const clock=id===chapter&&!travel&&year===1?time:0
   syncURL(id)
   film.index=i;film.done=false
   setupPlace(id)
+  time=arrival=clock
+  film.fadeIn=continuous
+  if(continuous)$('veil').style.opacity=1
+  $('cinema').classList.remove('arrived')
   $('pause').hidden=false
   $('skip').firstChild.nodeValue=i===film.order.length-1?'결말 보기 ':'다음 장면 '
-  pauseFilm(false);caption();pose(0)
+  pauseFilm(false);caption();pose()
   $('locations').style.setProperty('--progress',0)
   render(false)
   prev=performance.now()
@@ -200,7 +210,7 @@ function skip(){
   else if(film.index<film.order.length-1)sceneAt(film.index+1)
   else{
     if(travel)clearPassage()
-    yearNow(destinations[chapter]);elapsed=SHOT;arrival=time-2.04;pose(elapsed);caption();render(false)
+    yearNow(destinations[chapter]);elapsed=pace.length;arrival=time-2.04;pose();caption();render(false)
     finishFilm()
   }
 }
@@ -224,27 +234,29 @@ function explore(){
 }
 function storyBeat(){
   if(!first)return
-  if(chapter===0)train=firstTrain(origin,elapsed)
-  else if(!cued&&elapsed>=.32){
-    cued=true;sound.cue(chapter)
+  if(chapter===0)train=firstTrain(origin,elapsed,pace)
+  else if(!cued&&elapsed>=pace.cut*.18){
+    cued=true;sound.cue(chapter,pace.cut*.82)
     if(!film)notify(info().event,2200)
   }
-  if(elapsed>=CUT){first=false;jump(destinations[chapter],false)}
+  if(elapsed>=pace.cut){first=false;jump(destinations[chapter],false)}
 }
 function playShot(dt){
   elapsed+=dt
-  pose($('gentle').checked&&year!==1?SHOT:elapsed)
-  $('locations').style.setProperty('--progress',Math.min(1,elapsed/SHOT))
+  pose()
+  $('locations').style.setProperty('--progress',Math.min(1,elapsed/pace.length))
   storyBeat()
   const last=film.index===film.order.length-1
-  if(elapsed>=SHOT){
-    if(last)finishFilm()
-    else sceneAt(film.index+1)
+  if(elapsed>=pace.length){
+    if(last){render(false);finishFilm()}
+    else sceneAt(film.index+1,true)
     return true
   }
-  if(!last&&elapsed>SHOT-.32)$('veil').style.opacity=String((elapsed-SHOT+.32)/.32)
-  else if(film.index>0&&elapsed<.33)$('veil').style.opacity=String(1-elapsed/.33)
-  else if(!travel)$('veil').style.opacity=0
+  if(!travel){
+    const out=last?0:ease(pace.length-.68,pace.length,elapsed)
+    const inside=film.fadeIn?1-ease(0,.75,elapsed):0
+    $('veil').style.opacity=String(Math.max(out,inside))
+  }
   return false
 }
 function walk(on){
@@ -270,12 +282,12 @@ function reset(){
   walk(false);release()
 }
 function home(){
-  leaveFilm();active=false;frames=0;document.body.classList.remove('playing');reset()
+  leaveFilm();pace=OPENING;active=false;frames=0;document.body.classList.remove('playing');reset()
 }
 function start(guided){
   if(!active){
     if(travel){yearNow(travel.to);clearPassage();frameCover()}
-    prev=performance.now();active=true
+    prev=performance.now();pace=OPENING;active=true
     document.body.classList.add('playing')
     if(!sound.muted)sound.start().then(icon)
     if(year!==1)first=false
@@ -377,7 +389,11 @@ addEventListener('keydown',e=>{
 })
 addEventListener('keyup',e=>keys.delete(e.code))
 addEventListener('blur',release)
-document.addEventListener('visibilitychange',()=>{release();sound.volume();prev=performance.now()})
+document.addEventListener('visibilitychange',()=>{
+  release();sound.volume()
+  sound.pause(document.hidden||!!film?.paused||!!document.querySelector('dialog[open]'))
+  prev=performance.now()
+})
 world.onpointerdown=e=>{
   if(!active||film||drag)return
   world.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY}
@@ -407,14 +423,14 @@ function animate(dt){
   const s=down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')+jx
   const speed=run||down('ShiftLeft','ShiftRight')?4.75:1.82
   const oldX=p.x,oldZ=p.z
-  if(!looked&&year===1&&elapsed<3.9){
+  if(!looked&&year===1&&elapsed<pace.cut&&!$('gentle').checked){
     const aim=chapter===1?.22:chapter===2?-.125:chapter===3?0:elapsed<1.4?-.012:-.082
-    p.yaw+=(aim-p.yaw)*(1-Math.exp(-dt*1.55))
+    p.yaw+=(aim-p.yaw)*(1-Math.exp(-dt*.82*ease(.25,1.76,elapsed)))
   }
   if(auto){
     p.z+=dt*direction*speed
     p.x+=(-1.02-p.x)*(1-Math.exp(-dt*.63))
-    if(!looked&&elapsed>=3.9){
+    if(!looked&&elapsed>=pace.cut){
       let a=direction<0?-Math.PI+.23:chapter?.063-.14*Math.sin(elapsed*.31):-.24-.19*Math.sin(elapsed*.184)
       const look=direction===1&&year===destinations[chapter]&&time-arrival<6.6&&!$('gentle').checked
       if(look)a=[-.918,.83,-.36,0][chapter]
@@ -464,12 +480,13 @@ function tick(now){
   const dt=clamp(gap,.001,auto?.4:.16);prev=now
   if(modal||film?.paused)return
   if(!active&&motion&&!travel&&frames>0)return
-  time+=dt
-  const delta=Math.min(gap,.55)
+  const delta=Math.min(gap,.35)
+  time+=film?delta:dt
+  const previous=travel
   if(film){if(playShot(delta))return}
   else if(active&&!travel)animate(dt)
-  shifting(delta)
-  sound.tick(chapter?500:train-p.z,year,p.yaw,active&&!travel,chapter)
+  shifting(previous===travel?delta:0)
+  sound.tick(chapter?500:train-p.z,year,p.yaw,active&&!travel,chapter,travel?.age??0)
   drawScene()
   frames++
   if(active&&$('quality').value==='auto'&&frames>2&&limit>.78){
@@ -480,14 +497,18 @@ function tick(now){
   }
 }
 async function init(){
-  const [sky,road,concrete]=await Promise.all(['sky','asphalt','concrete'].map(load))
-  bridge=new Bridge(c,{sky,road,concrete})
+  // The new photographic maps are optional. A failed download leaves the original materials intact.
+  const [sky,road,concrete,daybreak,carriage,cabins,windows,coach]=await Promise.all([
+    ...['sky','asphalt','concrete'].map(load),
+    ...['daybreak','carriage','cabins','windows','coach'].map(file=>load(file).catch(()=>null))
+  ])
+  bridge=new Bridge(c,{sky,road,concrete,daybreak,carriage,cabins,windows,coach})
   lens=new Passage(bridge.sky)
   night=new Night(bridge)
   setupPlace();layout()
   addEventListener('hashchange',()=>{
     document.querySelector('dialog[open]')?.close()
-    leaveFilm();active=false;document.body.classList.remove("playing");setupPlace();render(false)
+    leaveFilm();pace=OPENING;active=false;document.body.classList.remove("playing");setupPlace();render(false)
   })
   addEventListener('resize',layout)
   render(false)

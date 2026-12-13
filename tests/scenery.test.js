@@ -18,7 +18,7 @@ test('All four walks build finite geometry at all four dates and restore the dis
     setRenderTarget:t=>target.push(t),render:noop}
   const sky={gl,uniforms:Object.fromEntries(['yaw','focal','elapsed','level','res','district'].map(k=>[k,{}]))}
   const v=new View(ctx)
-  const base={assets:{road:make(),concrete:make()},sky,v,side:make(),front:make(),deck:make()}
+  const base={assets:{road:make(),concrete:make(),carriage:make(),cabins:make(),windows:make(),coach:make(),daybreak:make()},sky,v,side:make(),front:make(),deck:make()}
   try{
     for(let era=0;era<4;era++)for(let i=0;i<4;i++){
       base.era=era

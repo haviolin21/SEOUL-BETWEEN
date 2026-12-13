@@ -8,7 +8,7 @@ export const satellites=`
     float da=a-center;
     if(cos(da)<.24)return sky;
     vec2 p=vec2(sin(da),y-(.254)*cos(da))/(.281);
-    float haze=smoothstep(.042,.115,y);
+    float haze=smoothstep(.039,.127,y);
     vec3 light=vec3(.95,.833,.644);
     float r=length(p);
     vec3 col=sky;
@@ -19,20 +19,36 @@ export const satellites=`
     vec2 q=mat2(.944,-.33,.33,.944)*p;
     if(r<1.){
       vec3 n=vec3(q,sqrt(max(0.,1.-r*r)));
-      float diffuse=clamp(dot(n,normalize(vec3(-.91,.34,-.17))),0.,1.);
-      float f=terrain(n.xy*6.+n.z*2.);
-      float cloud=terrain(vec2(n.x*.71+elapsed*.016,31.*n.y+.71*f+n.z*.57));
-      vec3 surface=mix(vec3(.24,.44,.57),vec3(.86,.709,.536),cloud);
-      col=surface*(.13+1.52*pow(diffuse,.58))+.19*sky;
-      col+=pow(r,18.)*(.28+diffuse)*light;
-      col+=.39*light*pow(r,132.);
+      // Project the belts onto a sphere. Uneven cloud shear and a soft
+      // terminator keep the limb luminous without flattening the night side.
+      vec3 starDir=normalize(vec3(-.87,.35,-.14));
+      float incidence=dot(n,starDir);
+      float diffuse=smoothstep(-.13,.77,incidence);
+      float longitude=atan(n.x,max(.001,n.z))+.007*elapsed;
+      float f=terrain(vec2(9.*longitude,18.*n.y));
+      float latitude=n.y+.042*(f-.5)+.012*sin(9.*longitude+n.y*8.);
+      float cloud=terrain(vec2(longitude*1.14,28.*latitude+f));
+      float lace=wave(vec2(24.*longitude,142.*latitude+3.*f));
+      float stripe=clamp(.15+.77*cloud+.18*(lace-.5)+.11*sin(latitude*39.),0.,1.);
+      vec3 surface=mix(vec3(.088,.263,.42),vec3(.95,.737,.55),stripe);
+      surface+=vec3(.19,.21,.225)*smoothstep(.67,.88,stripe);
+      float shadow=1.-.38*smoothstep(.22,.26,n.y)*(1.-smoothstep(.36,.41,n.y));
+      vec3 dark=vec3(.035,.081,.16)+surface*.057;
+      vec3 day=surface*(.45+.85*max(0.,incidence))*shadow;
+      col=mix(dark,day,sqrt(diffuse));
+      col+=.19*sky+vec3(.22,.36,.48)*pow(1.-n.z,2.7);
+      col+=pow(r,22.)*(.086+.55*diffuse)*light;
+      col+=.38*light*pow(r,154.);
+      col=mix(col,sky,.25*(1.-smoothstep(.07,.26,y)));
     }
     float ring=length(q*vec2(1.,5.33));
     if((q.y<0.||r>1.) && ring<2.51 && ring>1.26){
       float bands=.25+.22*wave(vec2(ring*36.,0.))+.43*wave(vec2(ring*191.,1.));
       bands*=1.-.86*step(1.87,ring)*(1.-step(1.95,ring));
       bands*=smoothstep(1.26,1.45,ring)*(1.-smoothstep(2.24,2.51,ring));
-      col=mix(col,light,bands*(.68+.32*smoothstep(-.32,.3,-q.x)));
+      float shadow=1.-.65*smoothstep(.15,.72,q.x)*(1.-smoothstep(.75,1.,abs(q.y*5.33)));
+      vec3 dust=mix(vec3(.51,.63,.74),light,smoothstep(1.3,2.14,ring));
+      col=mix(col,dust*shadow,bands*(.76+.24*smoothstep(-.32,.3,-q.x)));
     }
     return mix(sky,col,haze);
   }

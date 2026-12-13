@@ -14,6 +14,7 @@ export const vertex=`
       p.x+=wind*uv.y*.038;
       p.z+=wind*uv.y*.019;
     }
+    vec3 worldNormal=mat3(modelMatrix)*normal;
     if(district>2.5 && age>1.5 && age<2.5){
       // Roll the entire street around a horizontal axis ahead of the viewer.
       float edge=cameraPosition.z-10.-(1.-smoothstep(0.,1.,fold))*62.;
@@ -22,10 +23,11 @@ export const vertex=`
       if(bend>0.){
         p.z=edge-(15.-p.y)*sin(bend)+beyond;
         p.y=15.-(15.-p.y)*cos(bend);
+        worldNormal.yz=mat2(cos(bend),sin(bend),-sin(bend),cos(bend))*worldNormal.yz;
       }
     }
     wp=p.xyz;
-    N=mat3(modelMatrix)*normal;
+    N=worldNormal;
     base=tint;
     style=finish;st=uv;
     gl_Position=projectionMatrix*viewMatrix*p;
@@ -33,7 +35,7 @@ export const vertex=`
 `
 export const fragment=`
   uniform float clock, age, pass, head, level;
-  uniform sampler2D grain, atlas, depthAtlas, river, road;
+  uniform sampler2D grain, atlas, depthAtlas, river, road, skyMap;
   uniform vec3 sun, mist, sunlight;
   uniform vec2 dims;
   uniform mat4 toLight;
@@ -129,11 +131,50 @@ export const fragment=`
       float rz=wp.z+head;
       float lamp=exp(-abs(rz-3.)*.215-abs(2.88-wp.x)*.6);
       color+=lamp*vec3(.28,.19,.092)*smoothstep(-.2,1.2,n.x+.53);
+      // Narrow reflections from the passing windows travel down the steel and asphalt.
+      float trail=-rz;
+      float row=smoothstep(0.,1.,trail)*(1.-smoothstep(73.6,74.8,trail));
+      float panes=.40+.60*smoothstep(-.65,.63,cos(1.344*trail-.83));
+      float fall=exp(-abs(wp.x-2.6)*.84-abs(wp.y-1.1)*.63);
+      color+=vec3(1.,.62,.26)*fall*row*panes*(.11+.19*shiny);
+      color+=vec3(.26,.036,.018)*fall*exp(-abs(74.8-trail)*.68);
+    }
+    if(!wet && style>1.5 && style<2.5 && wp.x>3.7 && abs(age-1.)<.1){
+      // Reflect the same skyline used by the water. Vertically brushed steel
+      // has a broad response, while glass keeps the moving reflections sharp.
+      vec3 ray=reflect(-dir,n);
+      float offset=sin(57.*st.x+4.*st.y)*.002+speck*.006;
+      vec2 uv=vec2(.5+atan(ray.x,-ray.z)/6.2831853+offset,
+        clamp(abs(ray.y)*1.05145/max(.12,length(ray.xz))+offset,.002,.999));
+      vec3 env=texture2D(skyMap,uv).rgb;
+      float pane=1.-smoothstep(.21,.232,abs(st.y-.678));
+      if(an.x>.8){
+        float x=fract(st.x*4.);
+        float wide=smoothstep(.49,.51,x)*(1.-smoothstep(.952,.97,x));
+        float narrow=1.-smoothstep(.048,.061,abs(abs(x-.228)-.097));
+        pane*=max(wide,narrow);
+        float post=pow(max(0.,cos(wp.z*3.14159+dir.z*1.73)),58.);
+        float fresnel=(.144+.41*edge)*pane;
+        color=diffuse*mix(vec3(.78,.82,.93),vec3(1.13,1.06,.98),pane);
+        color*=.81+.19*occl;
+        color=mix(color,env,(.10+fresnel)*(1.-post*.85));
+        color+=.047*pane*post;
+      }else{
+        float windscreen=(1.-smoothstep(.15,.183,abs(st.y-.615)))*(1.-smoothstep(.388,.428,abs(st.x-.5)));
+        color=mix(diffuse,env,windscreen*(.08+.19*edge));
+      }
+    }else if(!wet && style>1.5 && style<2.5 && wp.x>3.7 && wp.y>3.35 && wp.y<4.51){
+      // Fixed bridge posts and bands of morning sky slide across the window glass.
+      float stripe=sin(wp.z*.35+wp.y*.43+dir.z*.72);
+      float glass=pow(.5+.5*stripe,14.);
+      color=mix(color,vec3(.89,.91,1.),(.035+.155*glass)*(.49+edge));
     }
     float toward=pow(max(0.,dot(-dir,sun)),7.);
     vec3 air=mix(mist,vec3(1.,.867,.67),toward*.82);
     if(style>5.5){gl_FragColor=vec4(mix(diffuse,air,.21),1.);return;}
-    float fog=1.-exp(-max(0.,d-3.)*(wet?.031:.022));
+    bool sunrise=abs(age-1.)<.1;
+    if(sunrise)air=mix(vec3(.32,.35,.43),vec3(.94,.65,.44),toward*.91);
+    float fog=1.-exp(-max(0.,d-3.)*(wet?.031:sunrise?.015:.022));
     color=mix(color,air,fog*.96);
     color+=vec3(1.,.68,.35)*toward*.075;
     gl_FragColor=vec4(color+(hash(gl_FragCoord.xy)-.5)*.013,1.);
@@ -143,7 +184,7 @@ export const fragment=`
 
 // Ambient night exposure, pools cast by local lights and irregular reflections.
 export const nocturne=`
-  uniform float clock, age, pass, level, district;
+  uniform float clock, age, pass, level, district, fire;
   uniform sampler2D grain, atlas, river, road;
   uniform vec2 dims;
   varying vec3 wp, N, base;
@@ -197,13 +238,25 @@ export const nocturne=`
       if(old)col+=vec3(.011,.047,.049);
       col*=.58+.42*smoothstep(0.,1.,abs(abs(x)-(terminal?4.7:3.95)));
     }
+    if(park&&age<.5){
+      float glow=fire*(.32+.68*max(0.,dot(n,normalize(vec3(-.28,.88,-.38)))));
+      col+=vec3(1.,.52,.22)*glow*(.046+.095*s.rgb+.025*rim);
+    }
     if(ground && !terminal && !park && age>1.5 && !old && y>.095){
       col=mix(col,vec3(.075,.17,.22)*(.92+noise),smoothstep(.09,1.8,y));
       col+=vec3(.15,.89,1.)*(1.-smoothstep(.019,.053,abs(x)))*step(.44,fract(y*.22));
     }
     if(!terminal && !park && age>1.5 && !old){
+      float scan=exp(-abs(fract((z+y-clock*6.)/21.)-.5)*36.);
+      if(style>4.5||ground)col+=vec3(.051,.28,.31)*scan;
       col*=vec3(.79,1.09,1.27);
       col+=vec3(.015,.12,.18)*smoothstep(1.,11.,y);
+    }
+    if(old && terminal){
+      float fan=x*.58+y*.23-z*.31+.11*sin(clock*.61+y*.59);
+      float beam=pow(max(0.,.52+.26*cos(2.12*fan)+.22*cos(4.69*fan+clock*.41)),4.);
+      col+=vec3(.037,.122,.147)*beam*smoothstep(0.,7.,d);
+      col=mix(col,vec3(.027,.165,.194),.13*(1.-exp(-d*.128)));
     }
     if(old && terminal && y>2.){
       col+=vec3(.042,.137,.161)*smoothstep(2.,5.,y);

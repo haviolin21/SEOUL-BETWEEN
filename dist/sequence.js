@@ -1,27 +1,65 @@
-// Durations are seconds on the foreground clock. Each location gets one shot.
-export const SHOT=10, CROSSING=2.55, CUT=3.45, ROUTE=32
+// Seconds of visible playback. The first location gets an establishing shot,
+// including when the walk starts somewhere other than the bridge.
+export const OPENING=Object.freeze({cut:7,crossing:3.8,length:16})
+export const FOLLOWING=Object.freeze({cut:4.6,crossing:3,length:12})
+export const ROUTE=32
 export const stops=[5,16,27]
 export const CAR=18.7, CARS=4
 export const destinations=[3,3,0,2]
 export const orderFrom=(index,count=destinations.length)=>Array.from({length:count},(_,i)=>(index+i)%count)
-const smooth=x=>(x=Math.min(1,Math.max(0,x)),x*x*(3-2*x))
+export const duration=OPENING.length+(destinations.length-1)*FOLLOWING.length
 const mix=(a,b,k)=>a+(b-a)*k
-// The last carriage clears the viewer before the sky opens, even from a standstill.
-export function firstTrain(origin,t){
-  return mix(origin,-CAR*CARS-1,Math.min(1,t/CUT))
+export function ease(from,to,t){
+  const x=Math.min(1,Math.max(0,(t-from)/(to-from)))
+  return x*x*(3-2*x)
 }
-export function shot(id,t,portrait,reduced){
-  const u=reduced?.42:smooth(t/CUT),v=reduced?(t>CUT+CROSSING*.5?.68:0):smooth((t-CUT-CROSSING*.57)/4.99)
-  const after=t>CUT+CROSSING*.5
-  // Pan across the river, wait at the bay, crane above the treeline, then look up from a puddle.
+export const trainOrigin=aspect=>Math.max(16,Math.min(25.6,30/aspect))
+export function cover(id,aspect){
+  const upright=aspect<.9
+  // Keep both the tower and the full cab inside the horizontal field of view.
+  const half=Math.atan(.5/Math.min(1.22,.955/aspect))
+  const bridgeYaw=Math.min(.345,half-Math.atan(6.94/(trainOrigin(aspect)-.1))-.036,Math.max(.093,(half-.287)*.8))
+  const yaw=[-bridgeYaw,upright?.264:.027,upright?-.188:-.061,-.038][id]
+  const tilt=[upright?-.043:.003,.062,.084,.077][id]
+  return {x:0,y:1.62,z:0,yaw,tilt}
+}
+// Integrate a smooth acceleration ramp. Let the rail noise decay after the
+// final carriage clears, while the camera settles on the empty bridge.
+export function firstTrain(origin,t,pace=OPENING){
+  const lead=pace.cut,run=Math.max(0,t-.076*lead),ramp=.36*lead
+  const u=Math.min(1,run/ramp)
+  const distance=ramp*(u**3-.5*u**4)+Math.max(0,run-ramp)
+  return mix(origin,-CAR*CARS-1,distance/(lead*.842-.5*ramp))
+}
+export function busClock(t,pace=OPENING){
+  // The departure chime precedes the first movement of the coach.
+  return Math.max(0,t-pace.cut*.20)*3.45/(pace.cut*.8)
+}
+export function shot(id,t,aspect,reduced,pace=OPENING){
+  const {cut,crossing,length}=pace
+  const start=cover(id,aspect),portrait=aspect<1
+  const u=ease(cut*.064,cut*.68,t),pan=ease(cut*.19,cut*.97,t)
+  const after=t>=cut+.5*crossing
+  if(reduced&&!after)return start
+  const v=reduced?1:ease(cut+crossing*.56,length-.64,t)
   switch(id){
     case 0:{
-      // Bring the planet clear of the tree canopy earlier, especially on a narrow screen.
-      const sweep=reduced?1:smooth((t-CUT-CROSSING*.53)/3.21)
-      return {x:-.52-.74*v,y:1.63+.32*v,z:0,yaw:after?-.34-(portrait?.603:.554)*sweep:.07+.21*u,tilt:after?.061+.113*sweep:.036}
+      const turn=ease(cut*.62,cut,t)
+      // The brief change in camera direction is completely occluded by the lens.
+      // Hold that framing until the captured frame has been fully released.
+      const sweep=reduced?1:ease(cut+crossing,length-1.64,t)
+      return {x:-.52*u-.74*sweep,y:1.62+.012*u+.32*sweep,z:0,
+        yaw:after?mix(-.50,portrait?-.945:-.896,sweep):mix(start.yaw,.207,u)-.269*turn,
+        tilt:after?.094+.08*sweep:mix(start.tilt,.049,u)-.027*turn}
     }
-    case 1:return {x:.48+.32*u,y:1.56-.23*v,z:3.4,yaw:.38+.19*u+.23*v,tilt:.079+.276*v}
-    case 2:return {x:-1.34,y:1.61+6.3*v,z:6.8,yaw:-.14-.19*u-.045*v,tilt:.087+.15*u-.055*v}
-    case 3:return {x:.36-.7*u,y:.64+1.01*u,z:0,yaw:.09-.09*u,tilt:-.25+.39*u+(portrait?.58:.39)*v}
+    case 1:
+      return {x:.80*u,y:1.62-.06*u-.23*v,z:3.4*u,yaw:mix(start.yaw,.57,u)+.23*v,tilt:.062+.017*pan+.276*v}
+    case 2:
+      return {x:-1.34*u,y:1.62+6.3*v,z:6.8*u,yaw:mix(start.yaw,-.33,pan)-.045*v,tilt:.084+.153*pan-.055*v}
+    case 3:{
+      const down=ease(.06*cut,.44*cut,t),up=ease(.43*cut,cut,t)
+      return {x:-.34*pan,y:1.62-.94*down+.97*up,z:0,yaw:mix(start.yaw,0,pan),
+        tilt:.077-.32*down+.383*up+(portrait?.58:.39)*v}
+    }
   }
 }

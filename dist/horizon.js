@@ -27,7 +27,29 @@ const palettes=[
  ['#1a628c','#55a8ca','#b3d9df','#ffe3b5','#ecd4a6','#ddffc2']
 ]
 // The skyline is a cylindrical environment in angular coordinates. Near objects use real metres.
-export function horizon(era,asset){
+// Register the dawn plate on the cylindrical horizon, matching the crown
+// to the same bearing as the other years. The river is rendered separately.
+function dawn(c,image){
+  const scale=1.23,bank=759,spire=1092,margin=526
+  const w=Math.round(image.width*scale),h=Math.round(bank*scale)
+  const plate=canvas(w+2*margin,h),layer=plate.getContext('2d')
+  layer.drawImage(image,0,0,image.width,bank,margin,0,w,h)
+  // Continue the peripheral buildings until they dissolve into the full 360° sky.
+  layer.save();layer.scale(-1,1)
+  layer.drawImage(image,0,0,margin/scale,bank,-margin,0,margin,h)
+  layer.drawImage(image,image.width-margin/scale,0,margin/scale,bank,-plate.width,0,margin,h)
+  layer.restore()
+  layer.globalCompositeOperation='destination-in'
+  const fade=layer.createLinearGradient(0,0,plate.width,0)
+  for(const [x,a] of [[0,0],[margin*.86,1],[w+margin*1.26,1],[plate.width,0]]){
+    fade.addColorStop(x/plate.width,'rgba(0,0,0,'+a+')')
+  }
+  layer.fillStyle=fade;layer.fillRect(0,0,plate.width,h)
+  layer.fillStyle=gradient(layer,0,h,[[0,'#0000'],[.17,'#000'],[1,'#000']])
+  layer.fillRect(0,0,plate.width,h)
+  c.drawImage(plate,Math.round(W/2-F*.314-spire*scale-margin),H-h)
+}
+export function horizon(era,asset,daybreak){
   let pic=canvas(W,H),c=pic.getContext('2d',{alpha:false}),r=rand(19471),p=palettes[era]
   const rect=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)}
   const sky=gradient(c,H-1130,H,[[0,p[0]],[.48,p[1]],[.77,p[2]],[.93,p[3]],[1,p[4]]])
@@ -154,6 +176,7 @@ export function horizon(era,asset){
   halo(c,sun,sy,660,'#ffdeb4',.45)
   halo(c,sun,sy,289,'#fff4ce',.67)
   c.fillStyle='#fffef1';c.beginPath();c.arc(sun,sy,15,0,tau);c.fill()
+  if(era===1&&daybreak)dawn(c,daybreak)
   return pic
 }
 // Screen-space rays hit a cylindrical sky and reflect off a moving river surface.
@@ -188,6 +211,13 @@ const fragmentShader=`
       col+=max(lights-.37,vec3(0.))*max(n+b*.48,0.)*1.9*exp(-z*9.);
       col=mix(col*vec3(.8,.87,.94),vec3(.025,.119,.194),.21+min(.69,z*1.33));
       col+=vec3((n*.13+b*.08)*(.45+z));
+      // The sun's reflected path broadens toward the viewer as waves diverge.
+      if(district<.5 && abs(era-1.)<.1){
+        float across=sin(.5*(a+.726))*2.;
+        float track=exp(-abs(across+n*.016)/(.009+.086*z));
+        float glint=smoothstep(.15,.62,b+.57*n);
+        col+=vec3(1.,.53,.17)*track*(.15+1.35*glint)*exp(-z*2.47);
+      }
     }
     if(district>.5){
       bool park=abs(district-2.)<.2;
@@ -206,7 +236,8 @@ const fragmentShader=`
     }else{
       vec3 haze=era>2.5?vec3(.63,.8,.82):vec3(.87,.76,.68);
       float distanceHaze=(1.-smoothstep(.012,.136,abs(sin(a))))*(1.-smoothstep(.012,.103,abs(y)));
-      col=mix(col,haze,distanceHaze*.92);
+      if(abs(era-1.)<.1)haze=vec3(.32,.35,.43);
+      col=mix(col,haze,distanceHaze*(abs(era-1.)<.1?.72:.92));
     }
     if(era>2.5 && district<.5){
       if(y>=0.)col=orbit(col,a,y);
@@ -219,7 +250,8 @@ const fragmentShader=`
     gl_FragColor=vec4(col+(noise(gl_FragCoord.xy)-.5)*.012,1.);
   }`
 export class Atmosphere{
-  constructor(asset){
+  constructor(asset,daybreak){
+    this.daybreak=daybreak
     this.asset=asset;this.frame=canvas(1,1);this.frame2D=this.frame.getContext('2d',{alpha:false})
     const target=canvas(1,1),gl=target.getContext('webgl2',{antialias:false,alpha:false})
     if(!gl||gl.getParameter(gl.MAX_TEXTURE_SIZE)<8192)return
@@ -237,7 +269,8 @@ export class Atmosphere{
   }
   set(era){
     if(this.gl)this.uniforms.era.value=era
-    this.image=horizon(era,this.asset);this.old=''
+    this.bearing=era===1&&this.daybreak?-.726:-.675
+    this.image=horizon(era,this.asset,this.daybreak);this.old=''
     if(this.gl){
       this.tex?.dispose()
       this.tex=new T.CanvasTexture(this.image);this.tex.wrapS=T.RepeatWrapping
@@ -284,7 +317,7 @@ export class Atmosphere{
     c.globalAlpha=1
     c.fillStyle=gradient(c,cy,cy+f*.42,[[0,'#12335325'],[1,'#011932ed']]);c.fillRect(0,surface,w,h-surface)
     const r=rand(92)
-    let sunAngle=Math.atan2(Math.sin(-.675-yaw),Math.cos(-.675-yaw))
+    let sunAngle=Math.atan2(Math.sin(this.bearing-yaw),Math.cos(this.bearing-yaw))
     if(Math.abs(sunAngle)<1.25){
       const sx=w/2+Math.tan(sunAngle)*f
       for(let i=0;i<340;i++){

@@ -1,4 +1,4 @@
-import {CAR,CARS} from './sequence.js'
+import {CAR,CARS,OPENING} from './sequence.js'
 // Synthesized soundscape. No external buffers or microphone access.
 export class Soundscape {
   muted=false
@@ -29,7 +29,13 @@ export class Soundscape {
   channel(){
     if(!this.a)return
     const old=this.events
-    if(old)old.disconnect()
+    if(old){
+      // Let a clipped ambience or a distant closing chime decay without a click.
+      if(old.gain.setTargetAtTime){
+        old.gain.setTargetAtTime(0,this.a.currentTime,.049)
+        setTimeout(()=>old.disconnect(),320)
+      }else old.disconnect()
+    }
     this.events=this.a.createGain()
     this.events.connect(this.out)
   }
@@ -74,7 +80,7 @@ export class Soundscape {
     this.tone(116,.07,.14,0,.4)
     if(run&&count%4===0)this.air(1400,.082,this.out,.68,.07)
   }
-  shift(duration=2.55,id=0){
+  shift(duration=OPENING.crossing,id=0){
     if(!this.a||this.muted)return
     this.channel()
     if(id===1){
@@ -103,9 +109,9 @@ export class Soundscape {
       this.tone(91,.157,1.63,duration*.87,.39)
       return
     }
-    const f=1
-    this.tone(191*f,.085,duration*.57,0,.26)
-    this.tone(228*f,.046,duration*.56,.031,.24)
+    // Give the empty bridge a moment of quiet before the low swell.
+    this.tone(191,.072,duration*.51,duration*.06,.26)
+    this.tone(228,.041,duration*.49,duration*.09,.24)
     const lift=this.air(780,.12,this.out,duration*.59)
     const t=this.a.currentTime
     if(lift.gain.cancelScheduledValues){
@@ -116,39 +122,43 @@ export class Soundscape {
     }
     const impact=duration*.687
     this.tone(101,.25,1.53,impact,.29)
-    this.tone(169*f,.084,2.81,impact,.65)
+    this.tone(169,.084,2.81,impact,.65)
     this.air(242,.84,this.out,1.82,impact)
     this.air(1840,.091,this.out,2.85,impact+.13)
-    for(let k=0;k<3;k++)this.tone(f*[330,493,990][k],.025,3.12,impact+.16+k*.18,.994)
+    for(let k=0;k<3;k++)this.tone([330,493,990][k],.025,3.12,impact+.16+k*.18,.994)
   }
-  cue(chapter){
+  cue(chapter,span=3.4){
     if(!this.a||this.muted)return
     if(chapter===1){
       this.tone(494,.064,.7);this.tone(392,.057,1.15,.41)
-      this.air(198,.55,this.out,4,.89);this.tone(71,.086,4.1,.77,1.62)
+      this.air(198,.48,this.out,span*.96,.92);this.tone(71,.079,span*.97,.8,1.62)
     }else if(chapter===2){
       const melody=[784,659,523,587,659,392,440,523,392]
-      melody.forEach((f,i)=>this.tone(f,.056,1.44,i*.285))
+      melody.forEach((f,i)=>this.tone(f,.051,1.56,i*span*.097))
     }else if(chapter===3){
-      for(let i=0;i<8;i++){
-        this.tone(i%2===0?132:168,.043,.123,i*.344,.65)
-        this.air(2180,.062,this.out,.29,i*.344+.023)
+      for(let i=0;i<10;i++){
+        const at=span*(.131*i-.0042*i*i)
+        this.tone(i%2===0?132:168,.043,.123,at,.65)
+        this.air(2180,.062,this.out,.29,at+.023)
       }
     }
   }
-  tick(train,era,yaw,live,chapter=0){
+  tick(train,era,yaw,live,chapter=0,phase=0){
     if(!this.rail)return
     let t=this.a.currentTime
-    let strength=era===3||!live||chapter?0:1/(1+Math.pow(Math.max(0,train,-train-CAR*CARS)/23,2))
+    const tail=-train-CAR*CARS
+    let strength=era===3||!live||chapter?0:1/(1+Math.pow(Math.max(0,train/18,tail/6.5),2))
     let g=strength*(.77+.16*Math.cos(t*19)+.07*Math.sin(t*21))
-    this.rail.gain.setTargetAtTime(g,t,.06)
-    this.pan.pan.setTargetAtTime(Math.cos(yaw)*.7,t,.16)
-    this.wind.gain.setTargetAtTime(.14+.037*Math.sin(t*.58),t,.1)
+    this.rail.gain.setTargetAtTime(g,t,tail>0?.14:.087)
+    const bearing=Math.atan2(5.4,Math.min(Math.max(train,0),40)-Math.max(0,tail))
+    this.pan.pan.setTargetAtTime(Math.sin(bearing-yaw)*.78,t,.16)
+    const room=!live&&!phase?.58:1-.86*Math.sin(phase*Math.PI)**2
+    this.wind.gain.setTargetAtTime(room*(.14+.037*Math.sin(t*.58)),t,.23)
     // Leave room between the sounds. Only the passing wheels add a paired beat.
-    if(t>this.next&&!this.muted&&strength>.16){
+    if(t>this.next&&!this.muted&&strength>.16&&tail<0){
       this.air(480,.46,this.rail,.15)
       this.air(290,.32,this.rail,.19,.108)
-      this.next=t+.59
+      this.next=t+.48+.18*Math.min(1,Math.max(0,train)/22)
     }
   }
 }

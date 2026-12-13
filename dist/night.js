@@ -21,7 +21,8 @@ function paint(w,h,fn){
 const onion=['심야 우동','강변문고','승 차 권','버스 매표소','한강상회','대합실']
 const boards=['을지인쇄','한빛전기','청계공업사','동일금속','세운라사','삼호상회','대광정밀','골목식당']
 const colors=['#ff7851','#77d8ed','#f7bd6a','#f97395','#6be0c3','#ffad52','#87aef1','#ffad98']
-function facade(i,town,era,wall){
+function facade(i,place,era,{concrete:wall,windows}){
+  const town=place===3
   return paint(870,530,(c,text,box)=>{
     const r=rand(71+i*421),glow=colors[i],w=870
     const title=town?boards[i]:onion[i%6]
@@ -59,6 +60,14 @@ function facade(i,town,era,wall){
       for(let y=120;y<511;y+=12)box(0,y,w,3,'#62717d77')
     }else for(let x=16;x<860;x+=137)box(x,119,13,396,'#17242e')
     for(let j=0;j<4;j++)box(180*j,110,65,392,'#fedbbb11')
+    if(windows){
+      // Six different window bays share one image, with the sign lettering above in Korean.
+      const tile=era===3?0:place===2?5:town?[1,2,0,2,0,1,2,3][i]:[3,1,4,4,0,2][i]
+      const top=[3,354,709][tile>>1],height=[340,344,347][tile>>1]
+      c.drawImage(windows,tile%2?746:3,top,733,height,0,115,w,415)
+      if(i===3||i===6)box(0,115,w,415,'#18324233')
+      if(era===2)box(0,115,w,415,'#0a436633')
+    }
     box(0,0,w,118,'#101622')
     box(11,5,848,104,era===2?'#1a2849':i%3===0?'#852e33':i%3===1?'#253a50':'#1e524e')
     c.shadowBlur=20;c.shadowColor=glow
@@ -80,7 +89,18 @@ function neonSign(label,col,off){
     for(let y=0;y<730;y+=4)box(7,y,176,1,'#00000016')
   })
 }
-function coach(i,era){
+function coach(i,era,cabins){
+  if(cabins&&(era===1||era===3)){
+    return paint(600,715,(c,text,box)=>{
+      c.beginPath();c.roundRect(1,3,598,701,[68,68,26,26]);c.clip()
+      c.drawImage(cabins,809,22,797,934,0,0,600,708)
+      c.shadowColor='#ff8024';c.shadowBlur=10
+      text(era===3?'회 송':['속 초','강 릉','부 산','안 동','춘 천'][i],300,103,43,era===3?'#778c8e':'#ffb953')
+      c.shadowBlur=0
+      box(238,629,123,38,'#d59a37',5);text('서울  '+(7316+i),300,656,21,'#242436')
+      if(era===3)box(0,0,600,715,'#05283d94')
+    })
+  }
   return paint(450,533,(c,text,box)=>{
     const accents=['#c03938','#176184','#296965','#572d52','#ba542d']
     let a=era===2?'#32355e':accents[i]
@@ -117,7 +137,7 @@ export class Night {
   release(){
     this.model?.dispose();this.model=null;this.maps.clear()
   }
-  coach(i){return this.map('b'+i,()=>coach(i,this.era))}
+  coach(i){return this.map('b'+i,()=>coach(i,this.era,this.assets.cabins))}
   bay(i){
     return this.map('bayNum'+i,()=>paint(180,170,(c,text,box)=>{
       box(0,0,180,170,'#132b47');box(6,6,168,158,'#e3aa5a')
@@ -150,7 +170,7 @@ export class Night {
       text(label,310,84,size,this.on?col:'#5d676e')
     }))
   }
-  store(i){return this.map('s'+i,()=>facade(i,this.id===3,this.era,this.assets.concrete))}
+  store(i){return this.map('s'+i,()=>facade(i,this.id,this.era,this.assets))}
   sign(i){return this.map('n'+i,()=>neonSign(boards[i],colors[i],!this.on))}
   vertical(x,a,w,h,tex,base=0){
     const v=this.v,dist=Math.abs(a+w*.5-v.z)
@@ -257,7 +277,7 @@ export class Night {
       v.panel(x-1.45,1.67+lift,3.41+lift,z,z+10.8,'#0c202d')
       for(let a=0;a<8;a++)v.panel(x-1.46,1.92+lift,3.18+lift,z+a*1.3+.2,z+a*1.3+1.34,on?'#967354':'#162632')
       for(let a of [z+1.92,z+8.9])v.disk(x-1.4,.5+lift,a,.5,'#0b1320')
-      if(v.z<z)this.billboard(x,z,.08+lift,3.12,3.59,this.map('b'+i,()=>coach(i,this.era)))
+      if(v.z<z)this.billboard(x,z,.08+lift,3.12,3.59,this.map('b'+i,()=>coach(i,this.era,this.assets.cabins)))
       if(v.z>z+10.8)this.billboard(x,z+10.8,.08+lift,3.12,3.59,this.map('rear'+i,()=>paint(450,520,(c,text,box)=>{
         box(3,3,444,513,'#344150',35);box(15,22,420,215,'#131d29',23)
         box(15,255,420,65,'#942e30');text('DONG SEOUL',225,299,26)
@@ -321,11 +341,11 @@ export class Night {
       }
       if(this.era===3){this.base.wild(t,true);waterFilm(v,t,-3.53,3.4,.43)}
     }
-    if(this.id===1){
-      const n=rand(437),k=this.id===1?163:57
+    if(this.id===1&&this.era!==3){
+      const n=rand(437),k=163
       for(let i=0;i<k;i++){
         let a=n(),x=(n()*v.w*1.6-t*24+v.w*800)%v.w,y=(n()*v.h+t*(360+a*174))%v.h
-        if(this.id===1&&x<v.w*.72)continue
+        if(x<v.w*.72)continue
         c.fillStyle='#d9ffff32';c.fillRect(x,y,.72,a*13)
       }
     }
@@ -336,6 +356,9 @@ export class Night {
       for(let i=0;i<83;i++){
         const x=v.w*r()+18*Math.sin(t*1.2+i),y=v.h*((r()+200-t*(.033+r()*.12))%1)
         const radius=v.f*(.001+.012*r()**6)
+        const shine=.45+.32*Math.sin(i+t*1.3)
+        c.globalAlpha=shine
+        c.fillStyle='#8fdef519';c.beginPath();c.arc(x,y,radius,0,tau);c.fill()
         c.strokeStyle='#b3f7ff60';c.lineWidth=Math.max(.5,radius*.09)
         c.beginPath();c.arc(x,y,radius,0,tau);c.stroke()
         c.strokeStyle='#cfffefb0';c.beginPath();c.arc(x,y,radius*.82,3.7,4.82);c.stroke()

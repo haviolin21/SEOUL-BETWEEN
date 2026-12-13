@@ -62,10 +62,10 @@ function lamps(b,z,s,tag){
   b.box(x-1.17,y+.115,z,.67,.031,.22,s.wild?'#384344':'#ffe5b0',s.wild?0:5)
   if(!s.wild)s.lamps.push([x-1.17,y+.084,z])
   if(tag){
-    for(let k of [2.73,3.24])b.box(x-1.15,k,z,2.39,.055,.055,metal)
-    b.box(x-1.15,2.98,z-.065,1.96,.77,.08,black)
-    b.sign(s.labels[0],x-1.15,2.61,z-.109,1.93,.735,2)
-    b.sign(s.labels[0],x-1.15,2.61,z-.021,1.93,.735,2,true)
+    for(let k of [3.53,4.04])b.box(x-1.42,k,z,2.95,.055,.055,metal)
+    b.box(x-1.65,3.78,z-.065,1.96,.77,.08,black)
+    b.sign(s.labels[0],x-1.65,3.41,z-.109,1.93,.735,2)
+    b.sign(s.labels[0],x-1.65,3.41,z-.021,1.93,.735,2,true)
   }
 }
 function wires(b,z,s){
@@ -209,8 +209,16 @@ function rollingStock(s,source){
   b.box(center,2,9.34,2.8,.45,18.49,black)
   b.box(center,5.17,9.34,2.8,.235,18.47,'#a3a6a3',1)
   b.side(source.side,x,1.97,.1,18.49,3.22,2)
+  const real=s.era===1&&source.assets.carriage
   for(let i=0;i<4;i++){
-    let z=1.1+i*4.575
+    let z=real?.27+i*4.6225:1.1+i*4.575
+    if(real){
+      const width=1.86
+      for(const edge of [z,z+width])b.box(x-.009,3.55,edge,.021,3.04,.021,steel,1)
+      b.box(x-.017,2.05,z+.93,.084,.042,width,silver,1)
+      b.box(x-.016,5.11,z+.93,.04,.021,width,steel,1)
+      continue
+    }
     for(let q of [z,z+1.5])b.box(x-.009,3.42,q,.025,2.9,.022,steel,1)
     b.box(x-.019,1.99,z+.77,.115,.063,1.45,silver,1)
     b.box(x-.01,4.86,z+.78,.044,.04,1.48,cream,1)
@@ -244,7 +252,9 @@ function rollingStock(s,source){
     b.box(center,1.98,z+D*.28,.47,.24,.43,'#3f3c3b')
     b.box(center,1.96,z+D*.51,.32,.15,.06,black)
     for(let off of [-1,1]){
-      b.box(center+off*1.05,2.66,z+D*.112,.315,.138,.038,s.wild?'#373e44':rear?'#ff3932':'#ffeecc',s.wild?0:5)
+      if(s.era===1&&source.assets.cabins){
+        if(rear)b.box(center+off*1.12,2.87,z+D*.119,.26,.19,.032,'#e02615',5)
+      }else b.box(center+off*1.05,2.66,z+D*.112,.315,.138,.038,s.wild?'#373e44':rear?'#ff3932':'#ffeecc',s.wild?0:5)
       b.box(center+off*.54,1.92,z+D*.14,.15,.185,.21,'#515458')
       b.rod([center+off*.54,2.08,z],[center+off*.34,1.71,z+D*.3],.05,black)
     }
@@ -305,10 +315,12 @@ export class Viaduct extends Stage{
       v.glow(1.22,5.17,z,1.1,lit,.35)
       v.glow(1.22,5.17,z,.49,'#ffdf95',.59)
     }
-    if(v.z<head-.25)for(let x of [4.31,6.41]){
-      v.glow(x,2.66,head-.13,1.89,'#ffb456',.45)
-      v.glow(x,2.66,head-.13,.57,'#fff2c4',.95)
-      v.glow(x,2.66,head-.13,1.81,'#ffde95',.64,.038)
+    const morning=this.era===1&&bridge.assets.cabins
+    const beam=morning?2.87:2.66
+    if(v.z<head-.25)for(let x of morning?[4.24,6.48]:[4.31,6.41]){
+      v.glow(x,beam,head-.13,1.89,'#ffb456',.45)
+      v.glow(x,beam,head-.13,.57,'#fff2c4',.95)
+      v.glow(x,beam,head-.13,1.81,'#ffde95',.64,.038)
     }
   }
 }

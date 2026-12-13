@@ -7,6 +7,7 @@
 <title>SEOUL, BETWEEN · 첫차가 지나가면</title>
 <meta name="description" content="잠실철교와 동서울터미널, 어린이대공원, 을지로에서 네 시대의 서울을 만나 보세요.">
 <link rel="icon" href="mark.svg"><link rel="preload" as="font" type="font/woff2" href="assets/title.woff2" crossorigin>
+<link rel="preload" as="image" href="assets/daybreak.webp" fetchpriority="high">
 <link rel="stylesheet" href="main.css">
 </head>
 <body>
@@ -38,11 +39,11 @@
 <main id="cover">
  <div class="chapter" id="choose"><span>CHAPTER 01</span><i></i><b>잠실철교</b></div>
  <h1>첫차가 지나가면</h1>
- <div class="actions"><button class="primary" id="film"><span class="triangle"></span>네 장면 보기 <small>40초</small></button>
+ <div class="actions"><button class="primary" id="film"><span class="triangle"></span>네 장면 보기 <small>52초</small></button>
  <button id="begin"><svg><use href="#foot"/></svg>직접 걷기</button></div>
 </main>
 <div id="cinema" hidden>
-  <div id="subtitle" aria-live="polite"></div>
+  <div id="subtitle" aria-live="polite" aria-atomic="true"><span id="placeLabel"></span><i></i><span id="yearLabel"></span><i></i><time id="timeLabel"></time></div>
   <div class="controls">
     <button id="pause" aria-label="일시정지" title="일시정지"><svg viewBox="0 0 24 24"><path id="transport" d="M8 5v14M16 5v14"/></svg></button>
     <button id="skip">다음 장면 <svg viewBox="0 0 24 24"><path d="m8 5 7 7-7 7"/></svg></button>
@@ -69,7 +70,7 @@
  <button class="icon close" aria-label="닫기"><svg><use href="#close"/></svg></button>
  <small>SEOUL, BETWEEN</small>
  <h2>감상과 산책</h2>
- <p>위에서 원하는 장소를 바로 선택하세요. ‘네 장면 보기’는 고른 장소부터 10초씩 이어집니다. 화면 아래에서 잠시 멈추거나 다음 장면으로 넘어갈 수 있어요.</p>
+ <p>위에서 원하는 장소를 바로 선택하세요. ‘네 장면 보기’를 누르면 고른 장소에서 16초, 이어지는 세 장소에서 12초씩 머뭅니다. 화면 아래에서 잠시 멈추거나 다음 장면으로 넘어갈 수 있어요.</p>
  <p id="guide">첫차가 지나가면 다른 해의 서울이 펼쳐집니다. 아래 연도를 눌러 언제든 시간을 바꿀 수 있어요.</p>
  <dl>
  <div><dt>걷기 · 달리기</dt><dd>W A S D · Shift</dd></div>

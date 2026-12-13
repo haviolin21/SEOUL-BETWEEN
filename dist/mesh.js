@@ -83,8 +83,10 @@ export class Stage{
     this.lamps=[]
     this.wild=era===3
     this.shaft=new T.Vector3(-.626,this.wild?.35:.141,-.781).normalize()
+    if(!district&&era===1&&assets.daybreak)this.shaft.set(-.664,.124,-.748).normalize()
     this.uniforms={
-      fold:{value:1},district:{value:district},sun:{value:this.shaft},clock:{value:0},head:{value:0},age:{value:era},pass:{value:0},
+      skyMap:{value:null},
+      fire:{value:0},fold:{value:1},district:{value:district},sun:{value:this.shaft},clock:{value:0},head:{value:0},age:{value:era},pass:{value:0},
       road:{value:this.map(assets.road)},grain:{value:this.map(assets.concrete)},
       toLight:{value:new T.Matrix4()},depthAtlas:{value:null},river:{value:null},dims:{value:new T.Vector2()},level:{value:.5},
       mist:{value:this.wild?new T.Vector3(.63,.8,.82):new T.Vector3(.87,.76,.68)},
@@ -132,6 +134,7 @@ export class Stage{
     let w=v.c.canvas.width,h=v.c.canvas.height
     if(gl.domElement.width!==w||gl.domElement.height!==h)gl.setSize(w,h,false)
     const a=sky.uniforms
+    u.skyMap.value=sky.tex
     a.district.value=this.district;a.yaw.value=v.yaw;a.focal.value=v.f;a.level.value=v.cy;a.elapsed.value=t;a.res.value=new T.Vector2(v.w,v.h)
     u.clock.value=t;u.head.value=head;u.dims.value.set(w,h);u.level.value=1-v.cy/v.h
     if(this.train&&!this.wild)this.train.position.z=-head

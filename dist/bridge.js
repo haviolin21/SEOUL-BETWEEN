@@ -14,13 +14,13 @@ export const notes=[
 ]
 export class Bridge {
   constructor(context,assets){
-    this.v=new View(context);this.sky=new Atmosphere(assets.sky);this.assets=assets
+    this.v=new View(context);this.sky=new Atmosphere(assets.sky,assets.daybreak);this.assets=assets
     this.setYear(1)
   }
   setYear(i){
     this.structure?.dispose();this.structure=null
     this.era=i;this.sky.set(i)
-    this.deck=deckMap(this.assets,i);this.side=sideTexture(i);this.front=frontTexture(i)
+    this.deck=deckMap(this.assets,i);this.side=sideTexture(i,this.assets.carriage);this.front=frontTexture(i,this.assets.cabins)
     this.lit=i===2?'#83fcff':'#ffad58'
     let tag=canvas(500,158),c=tag.getContext('2d')
     c.fillStyle=i===2?'#344574':'#12566a';c.fillRect(0,0,500,158)
@@ -144,14 +144,15 @@ export class Bridge {
       v.tube([x,1.94,a],[x,1.94,b],.14,'#131a27')
       if(z===head&&v.z<z){
         v.tex(this.front,[x-.03,top+.07,z],[x+3.08,top+.07,z],[x-.03,1.58,z],5,3)
+        const beam=this.era===1&&this.assets.cabins?2.86:2.62
         if(this.era!==3)for(let j of [.46,2.57]){
-          v.glow(x+j,2.62,z-.04,2.12,'#ffba60',.5)
-          v.glow(x+j,2.62,z-.04,.9,'#ffe0a4',1)
-          v.glow(x+j,2.62,z-.04,1.78,'#fff8dd',.65,.042)
-          v.disk(x+j,2.62,z-.04,.126,'#ffffee')
+          v.glow(x+j,beam,z-.04,2.12,'#ffba60',.5)
+          v.glow(x+j,beam,z-.04,.9,'#ffe0a4',1)
+          v.glow(x+j,beam,z-.04,1.78,'#fff8dd',.65,.042)
+          v.disk(x+j,beam,z-.04,.126,'#ffffee')
         }
       }
-      if(z>head+7.9*car&&v.z>b)v.tex(this.front,[x+3,top,b],[x,top,b],[x+3,1.6,b],4,3)
+      if(z>head+(CARS-1.5)*car&&v.z>b)v.tex(this.front,[x+3,top,b],[x,top,b],[x+3,1.6,b],4,3)
     }
   }
   railings(){

@@ -8,7 +8,12 @@ function body(c,w,h,era){
   c.fillStyle=g;c.fillRect(0,0,w,h)
   if(era===2){c.fillStyle='#232542';c.fillRect(0,h*.12,w,h*.52)}
 }
-export function sideTexture(era){
+export function sideTexture(era,carriage){
+  if(era===1&&carriage){
+    const pic=canvas(3072,512),c=pic.getContext('2d')
+    for(let i=0;i<4;i++)c.drawImage(carriage,i*768,0,768,512)
+    return pic
+  }
   const pic=canvas(1920,360),c=pic.getContext('2d'),r=rand(71)
   body(c,1920,360,era)
   for(let i=0;i<360;i++){
@@ -57,7 +62,17 @@ export function sideTexture(era){
   for(let i=294;i<347;i+=7){c.fillStyle='#43465477';c.fillRect(0,i,1920,1)}
   return pic
 }
-export function frontTexture(era){
+export function frontTexture(era,cabins){
+  if(era===1&&cabins){
+    const pic=canvas(800,950),c=pic.getContext('2d')
+    c.beginPath();c.roundRect(2,3,796,940,[145,145,82,82]);c.clip()
+    c.drawImage(cabins,4,15,796,949,0,0,800,950)
+    c.fillStyle='#ffac54';c.shadowColor='#ff8431';c.shadowBlur=13
+    c.textAlign='center';c.font='bold 56px sans-serif';c.fillText('잠실나루',400,165)
+    c.shadowBlur=0;c.fillStyle='#1a1e2552'
+    for(let y=111;y<179;y+=4)c.fillRect(217,y,370,1)
+    return pic
+  }
   let pic=canvas(410,492),c=pic.getContext('2d')
   c.beginPath();c.roundRect(4,8,402,476,[65,65,24,24]);c.clip()
   body(c,410,490,era)

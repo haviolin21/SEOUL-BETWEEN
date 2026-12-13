@@ -185,3 +185,18 @@ header,footer,#cover,#playtools,#eraCue,#notice,#read,#nextPlace{position:fixed}
   .editor-preview #cinema{bottom:max(70px,6.6vh)}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Let the title drift out of the opening frame and keep the year in one place. */
+.playing #cover{transition:opacity .62s,transform .8s,visibility 0s .65s;transform:translateY(-7px)}
+.filming #cinema{animation:enterScene .72s .21s backwards}
+#subtitle{display:flex;align-items:center;gap:14px;line-height:24px}
+#subtitle i{background:#ffffff93;width:20px;height:1px}
+#yearLabel{font:18px/24px Georgia,serif;letter-spacing:.13em}
+#timeLabel{font-size:13px;letter-spacing:.1em;font-variant-numeric:tabular-nums}
+.arrived #yearLabel{color:#ffdfbe;animation:yearArrival 1.95s ease-out}
+.filming.crossing #subtitle{opacity:0}
+#subtitle{transition:opacity .57s}
+.filming.crossing #cinema:focus-within,.filming.crossing #cinema:hover{opacity:1}
+@keyframes enterScene{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes yearArrival{0%{opacity:.05;transform:translateY(4px)}40%{text-shadow:0 0 16px #ffb575;transform:translateY(0)}100%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.filming #cinema,.arrived #yearLabel{animation:none}}

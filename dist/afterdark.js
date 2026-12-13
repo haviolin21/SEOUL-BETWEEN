@@ -1,3 +1,4 @@
+import {firelight} from './reveals.js'
 import * as T from './vendor/three.module.min.js'
 import {Batch,Stage} from './mesh.js'
 import {grow,tree} from './viaduct.js'
@@ -12,9 +13,18 @@ function cable(b,x,z,l,y,drop){
   for(let i=0;i<10;i++)b.rod(point(i),point(i+1),.023,dark,0,4)
 }
 function coachSide(s,index){
+  if(s.assets.coach&&(s.era===1||s.era===3))return s.map('express',()=>{
+    const pic=canvas(1620,540),c=pic.getContext('2d')
+    c.drawImage(s.assets.coach,0,0,1620,540)
+    // On the near side, the front of the coach projects to screen right.
+    c.translate(1620,0);c.scale(-1,1)
+    c.fillStyle='#142d57';c.font='bold 33px sans-serif'
+    c.textAlign='center';c.fillText('동 서 울     ·     D O N G   S E O U L',740,328)
+    return pic
+  })
   return s.map('coach'+index,()=>{
     const pic=canvas(1330,394),c=pic.getContext('2d')
-    const a=['#973334','#225689','#25645f','#8e4567','#b15833'][index]
+    const a=s.assets.cabins&&(s.era===1||s.era===3)?'#203e74':['#973334','#225689','#25645f','#8e4567','#b15833'][index]
     c.fillStyle=a;c.fillRect(0,0,1330,394)
     c.fillStyle='#152131';c.fillRect(0,12,1330,194)
     for(let i=0;i<9;i++){
@@ -30,7 +40,8 @@ function coachSide(s,index){
       c.fillStyle='#ccc39e';c.fillRect(x+55,287,23,6)
     }
     c.fillStyle='#ddd4c2';c.fillRect(0,235,1330,36)
-    c.fillStyle='#efdfc7';c.font='bold 22px sans-serif';c.fillText('동 서 울     ·     D O N G   S E O U L',422,229)
+    c.save();c.translate(1330,0);c.scale(-1,1)
+    c.fillStyle='#efdfc7';c.font='bold 22px sans-serif';c.fillText('동 서 울     ·     D O N G   S E O U L',422,229);c.restore()
     for(let k=0;k<9;k++){c.fillStyle='#171a24';c.fillRect(1160,282+10*k,158,6)}
     return pic
   })
@@ -41,6 +52,13 @@ function bus(s,b,x,z,k){
   b.box(x,3.73,z+4.52,2.29,.21,4.58,iron)
   b.sign(s.coach(k),x,.025,z,3.09,3.65,2)
   b.side(coachSide(s,k),x-1.51,.28,z+.07,10.9,3.28,2)
+  // The chassis becomes visible when the depot is underwater.
+  if(s.era===3){
+    b.box(x,.23,z+5.4,2.35,.35,9.96,dark)
+    for(let d of [-.84,.84])b.box(x+d,.14,z+5.1,.17,.17,9.07,iron,1)
+    for(let i=0;i<7;i++)b.box(x,.076,z+1.63+i*1.28,2.49,.109,.18,iron)
+    b.box(x,.022,z+5.81,1.91,.155,2.54,metal)
+  }
   for(let x0 of [x-1.1,x+1.1]){
     b.box(x0,1.42,z+10.99,.3,.64,.05,red,2)
   }
@@ -60,6 +78,7 @@ function bus(s,b,x,z,k){
     let X=x+sign*1.66
     b.rod([x+sign*1.31,2.86,z+.48],[X,2.82,z-.34],.048,dark)
     b.box(X,2.59,z-.31,.175,.51,.21,dark)
+    if(s.assets.cabins&&(s.era===1||s.era===3))continue
     b.rod([x+sign*.19,1.25,z-.024],[x+sign*1.1,1.78,z-.024],.016,iron)
     b.box(x+sign*.9,.72,z-.03,.52,.115,.046,tube,5)
   }
@@ -256,16 +275,42 @@ function rides(stage,b,z){
     spin.quad(a,d,polar(i+1,4.39,3.17),polar(i,4.39,3.17),red,2)
     spin.quad(polar(i,4.24,.4),polar(i+1,4.24,.4),polar(i+1,4.24,0),polar(i,4.24,0),i%2?cream:red,2)
     for(let h of [.38,3.21,3.68])spin.rod(polar(i,4.42,h),polar(i+1,4.42,h),.038,gold,5,4)
-    spin.box(...polar(i,4.42,3.45),.12,.15,.13,tube,5)
+    spin.rod(polar(i,4.42,3.45),polar(i,4.52,3.45),.108,gold,1,10,.085)
+    spin.rod(polar(i,4.52,3.45),polar(i,4.56,3.45),.073,tube,5,9,.041)
+    for(let k=1;k<5;k++){
+      spin.rod(polar(i+k/5,4.411,3.31),polar(i+k/5,4.46,3.31),.028,gold,5,5)
+    }
     if(i%2)continue
-    const horse=(n,y)=>polar(i+n,3.61,y)
+    const horse=(n,y,offset=0)=>polar(i+n,3.61+offset,y)
     spin.rod(horse(0,.4),horse(0,3.66),.037,gold,2)
     const h=1.41+.13*Math.cos(i),body=i%3?cream:'#c4855d'
-    spin.rod(horse(-.64,h),horse(.32,h),.22,body,2,8,.182)
-    spin.rod(horse(.27,h),horse(.49,h+.51),.16,body,2,7,.11)
-    spin.rod(horse(.42,h+.49),horse(.83,h+.37),.123,body,2,6,.086)
-    for(let k of [-1,1])spin.rod(horse(k*.37,h),horse(k*.62,h-.58),.08,body,2,5,.056)
-    spin.box(...horse(-.04,h+.16),.37,.16,.39,red,2)
+    const mane=i%3?'#805139':'#ebc898'
+    const saddle=i%4?'#942d23':'#19506a'
+    spin.rod(horse(-.56,h),horse(.29,h),.204,body,1,9,.19)
+    spin.rod(horse(-.68,h-.04),horse(-.48,h),.127,body,1,8,.211)
+    spin.rod(horse(.16,h),horse(.44,h+.465),.192,body,1,8,.11)
+    spin.rod(horse(.04,h+.15),horse(.395,h+.536),.08,mane,1,7,.054)
+    spin.rod(horse(.38,h+.485),horse(.758,h+.315),.126,body,1,8,.08)
+    spin.rod(horse(.59,h+.39),horse(.63,h+.373),.114,red,2,8,.111)
+    spin.rod(horse(-.63,h+.035),horse(-.86,h-.38),.078,mane,1,6,.051)
+    spin.rod(horse(-.86,h-.38),horse(-.97,h-.49),.053,mane,1,6,.013)
+    for(let k of [-1,1]){
+      const side=k*.105
+      spin.rod(horse(.41,h+.52,side*.58),horse(.392,h+.704,side*.89),.044,body,1,6,.008)
+      spin.box(...horse(.526,h+.503,side),.045,.045,.045,dark)
+      // Offset the knee and hoof positions on each side of a carved horse.
+      for(let leg of [-1,1]){
+        const hip=horse(leg>0?.24:-.46,h-.035,side)
+        const knee=horse(leg>0?.5+.09*k:-.53-.13*k,h-.31+leg*k*.09,side)
+        const hoof=horse(leg>0?.47+.22*k:-.62-.24*k,h-.58+leg*k*.105,side)
+        spin.rod(hip,knee,.096,body,1,6,.055)
+        spin.rod(knee,hoof,.054,body,1,6,.034)
+        spin.rod(hoof,[hoof[0],hoof[1]-.084,hoof[2]],.046,mane,1,6,.068)
+      }
+      spin.rod(horse(-.22,h+.09,k*.198),horse(.055,h+.09,k*.198),.086,saddle,2,6)
+    }
+    spin.rod(horse(-.24,h+.17),horse(.064,h+.17),.116,saddle,1,8)
+    spin.rod(horse(0,h+.21),horse(0,h+.34),.059,gold,1,7,.027)
   }
   spin.finish()
   return {hub,tent}
@@ -355,7 +400,8 @@ export class AfterDark extends Stage{
         for(let k of [-1,1]){
           let h=s.id===1?3.65:5+r()*2.7
           tree(b,k*3.53,z+9+k*4+r()*2,h,r)
-          b.side(spray(0,'vine'),k*3.77,1.56,z+5,3.58,2.65,3)
+          if(s.id!==1)b.side(spray(0,'vine'),k*3.77,1.56,z+5,3.58,2.65,3)
+          else if(k<0)b.side(spray(0,'vine'),-4.82,2.47,z+4.5,4.1,2.83,3)
         }
       })
     }
@@ -364,8 +410,11 @@ export class AfterDark extends Stage{
   render(s,v,t,elapsed,p){
     const f=p.fold??1
     this.uniforms.fold.value=f
+    this.uniforms.fire.value=s.id===2&&this.era===0?firelight(p.since??0):0
+    const edge=v.z+10+(1-f*f*(3-2*f))*62
     for(const {coach,i,z} of this.coaches){
-      const q=t*.52+i*3.89,ascent=Math.min(1,(p.since??5)/5)
+      const q=t*.52+i*3.89,progress=Math.min(1,(p.since??5)/5)
+      const ascent=progress*progress*(3-2*progress)
       coach.position.set(7.25+1.19*Math.sin(q*.51),1.05+2.77*ascent+.42*Math.sin(q)+Math.abs(i%4)*2.5,-z-5.4)
       coach.rotation.set(.21+.13*Math.sin(q),-.18+.19*Math.cos(q),-.12+.14*Math.cos(q))
     }
@@ -381,14 +430,14 @@ export class AfterDark extends Stage{
     }
     this.draw(s.base.sky,v,t,0,p.economy)
     for(let f of this.fx)if(Math.abs(v.z-f[2])<39){
-      if(s.id===3&&s.era===2&&f[2]>v.z+10){
-        if(this.uniforms.fold.value<.98)continue
-        const a=(f[2]-v.z-10)/15
-        v.glow(f[0],15-(15-f[1])*Math.cos(a),v.z+10+(15-f[1])*Math.sin(a),...f.slice(3))
+      if(s.id===3&&s.era===2&&f[2]>edge){
+        const a=(f[2]-edge)/15
+        v.glow(f[0],15-(15-f[1])*Math.cos(a),edge+(15-f[1])*Math.sin(a),...f.slice(3))
       }else v.glow(...f)
     }
     if(this.bus&&s.on&&v.z<9-this.bus.position.z){
-      for(let k of [-1,1])v.glow(4.95+this.bus.position.x+k*.9,.72,9-this.bus.position.z,1.26,'#ffd489',.64)
+      const lamps=s.assets.cabins&&s.era===1
+      for(let k of [-1,1])v.glow(4.95+this.bus.position.x+k*(lamps?1.21:.9),lamps?.84:.72,9-this.bus.position.z,1.26,'#ffd489',.64)
     }
     if(s.id===2&&this.era===0){
       for(let i=0;i<96;i++){

@@ -47,9 +47,10 @@ export function flood(c,w,h,frame,t){
 }
 
 // A burst of incandescent bulbs springs loose from the last turn of the wheel.
-export function carnival(c,w,h,t){
+export function carnival(c,w,h,t,center){
   const e=Math.sin(Math.PI*t),r=rand(778),m=Math.min(w,h)
-  const x=w*.5,y=h*.48
+  const onScreen=center&&center[0]>0&&center[0]<w&&center[1]>0&&center[1]<h
+  const x=onScreen?center[0]:w*.5,y=onScreen?center[1]:h*.48
   c.save();c.globalCompositeOperation='screen'
   halo(c,x,y,Math.hypot(w,h)*1.03,'#ff912a',e**4*.97)
   for(let i=0;i<380;i++){
@@ -64,7 +65,7 @@ export function carnival(c,w,h,t){
     c.moveTo(dx,dy);c.lineTo(x+d*.84*Math.cos(a-.042),y+d*.84*Math.sin(a-.042)+u*u*m*.21);c.stroke()
     halo(c,dx,dy,sz*3.7,color,.75*e)
   }
-  halo(c,x,y,Math.hypot(w,h)*1.36,'#fff1b7',e**18*.94)
+  halo(c,x,y,Math.hypot(w,h)*1.36,'#fff1b7',e**14*.75)
   c.restore()
 }
 
@@ -96,10 +97,19 @@ export function press(c,w,h,t,frame=c.canvas){
 
 // Ballistic trails in world coordinates, projected with the park camera. Particles
 // spread through a spherical shell, slow in the air and descend under gravity.
+const bursts=[[0,-10,24,50,14,'#ffbd4c'],[1.2,-27,29,57,16,'#ff7953'],[2.03,-7,25,48,12,'#fff3c3'],[3.11,-19,28,53,17,'#ffb159'],[4.3,-11,25,55,14,'#ff8c61']]
+export function firelight(t){
+  let light=0
+  for(const [time] of bursts){
+    const age=(t-time+60)%6
+    light+=smooth(16*age)*Math.exp(-age*2.77)
+  }
+  return light
+}
 export function fireworks(v,t){
   const c=v.c
   c.save();c.globalCompositeOperation='screen';c.lineCap='round'
-  for(const [time,x,y,z,size,color] of [[0,-10,24,50,14,'#ffbd4c'],[1.2,-27,29,57,16,'#ff7953'],[2.03,-7,25,48,12,'#fff3c3'],[3.11,-19,28,53,17,'#ffb159'],[4.3,-11,25,55,14,'#ff8c61']]){
+  for(const [time,x,y,z,size,color] of bursts){
     const age=(t-time+60)%6
     if(age>2.65)continue
     const r=rand(535+time*100)
