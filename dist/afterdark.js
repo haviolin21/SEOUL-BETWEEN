@@ -12,7 +12,7 @@ function cable(b,x,z,l,y,drop){
   let point=k=>[x,y-drop*Math.sin(Math.PI*k/10),z+l*k/10]
   for(let i=0;i<10;i++)b.rod(point(i),point(i+1),.023,dark,0,4)
 }
-function coachSide(s,index){
+export function coachSide(s,index){
   if(s.assets.coach&&(s.era===1||s.era===3))return s.map('express',()=>{
     const pic=canvas(1620,540),c=pic.getContext('2d')
     c.drawImage(s.assets.coach,0,0,1620,540)

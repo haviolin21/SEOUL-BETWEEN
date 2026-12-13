@@ -1,5 +1,5 @@
 import {fireworks} from './reveals.js'
-import {AfterDark} from './afterdark.js'
+import {AfterDark,coachSide} from './afterdark.js'
 import {waterFilm} from './grove.js'
 import {clamp,canvas,gradient,rand,tau} from './horizon.js'
 import {places} from './stories.js'
@@ -242,7 +242,7 @@ export class Night {
     c.drawImage(rip,0,top,w,h-top)
     c.restore()
   }
-  terminal(t,active){
+  terminal(t,since){
     const v=this.v,on=this.on
     let night=this.era===3
     const deck='#0e1c2c'
@@ -272,12 +272,21 @@ export class Night {
       const i=((j%5)+5)%5
       const elapsed=this.era===1&&j===0?Math.max(0,t-.52)*1.78:0
       const x=(night?7.25:4.84)+Math.min(4,.21*elapsed*elapsed),z=9+j*13-(j<0?13:0)-.87*elapsed*elapsed
-      const lift=night?3.26+Math.abs(j%4)*1.68+.81*Math.sin(t*.51+j*3.7):0
-      v.panel(x-1.44,.25+lift,3.62+lift,z,z+10.8,['#913439','#165577','#1e655e','#813d49','#a1623d'][i])
-      v.panel(x-1.45,1.67+lift,3.41+lift,z,z+10.8,'#0c202d')
-      for(let a=0;a<8;a++)v.panel(x-1.46,1.92+lift,3.18+lift,z+a*1.3+.2,z+a*1.3+1.34,on?'#967354':'#162632')
-      for(let a of [z+1.92,z+8.9])v.disk(x-1.4,.5+lift,a,.5,'#0b1320')
-      if(v.z<z)this.billboard(x,z,.08+lift,3.12,3.59,this.map('b'+i,()=>coach(i,this.era,this.assets.cabins)))
+      const u=clamp(since/5,0,1)
+      const lift=night?1.05+2.77*u*u*(3-2*u)+Math.abs(j%4)*1.68+.42*Math.sin(since*.52+j*3.89):0
+      const side=coachSide(this,i),near=Math.abs(z-v.z)<22
+      if(night)v.slab(lift+.24,x-1.47,x+1.46,z,z+10.8,'#101d2a')
+      v.tex(side,[x-1.47,lift+3.62,z],[x-1.47,lift+3.62,z+10.8],[x-1.47,lift+.25,z],near?20:5,near?3:1)
+      if(night)v.panel(x-1.47,lift+.25,lift+3.62,z,z+10.8,'#09233665')
+      for(const a of [z+1.92,z+8.9]){
+        for(const [r,col] of [[.5,'#0b1320'],[.322,'#4b5661'],[.232,'#182630'],[.096,'#677687']]){
+          v.disk(x-1.48,.51+lift,a,r*.68,col,1.47)
+        }
+      }
+      if(v.z<z){
+        const front=this.coach(i)
+        v.tex(front,[x-1.56,lift+3.67,z],[x+1.56,lift+3.67,z],[x-1.56,lift+.08,z],near?10:3,near?3:1)
+      }
       if(v.z>z+10.8)this.billboard(x,z+10.8,.08+lift,3.12,3.59,this.map('rear'+i,()=>paint(450,520,(c,text,box)=>{
         box(3,3,444,513,'#344150',35);box(15,22,420,215,'#131d29',23)
         box(15,255,420,65,'#942e30');text('DONG SEOUL',225,299,26)
@@ -288,8 +297,8 @@ export class Night {
         v.tube([x+side*1.42,2.68+lift,z],[x+side*1.73,2.65+lift,z],.079,'#151b20')
         v.tube([x+side*1.7,2.76+lift,z],[x+side*1.7,2.3+lift,z],.18,'#192333')
         if(!night&&v.z<z){
-          v.glow(x+side*.96,.76,z,1.44,'#ffbd71',.54)
-          v.glow(x+side*.96,.76,z,.43,'#ffdc89',.96)
+          v.glow(x+side*(this.era===1?1.21:.96),this.era===1?.84:.76,z,1.44,'#ffbd71',.54)
+          v.glow(x+side*(this.era===1?1.21:.96),this.era===1?.84:.76,z,.43,'#ffdc89',.96)
         }
       }
     }
@@ -327,7 +336,7 @@ export class Night {
     }
     if(!this.base.sky.gl){
       this.sky(p,t)
-      if(this.id===1)this.terminal(elapsed,active)
+      if(this.id===1)this.terminal(elapsed,p.since??0)
       else if(this.id===2)park(this,t)
       else{v.fold=this.era===2;alley(this,t);v.fold=false}
       if(!p.economy)this.wet(t)

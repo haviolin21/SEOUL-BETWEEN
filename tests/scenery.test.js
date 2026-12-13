@@ -55,3 +55,21 @@ test('No train rumble in other places, in the distant future or while paused',()
     assert.equal(levels[0],0)
   }
 })
+
+test('The Canvas terminal uses the empty coach side in the depot and underwater',()=>{
+  const noop=()=>{}, side={},drawn=[]
+  const c=new Proxy({createLinearGradient:()=>({addColorStop:noop}),
+    drawImage:img=>drawn.push(img)}, {get:(o,k)=>o[k]??noop})
+  const make=()=>({getContext:()=>c})
+  const v=new Proxy({z:0,tex:img=>drawn.push(img)},{get:(o,k)=>o[k]??noop})
+  globalThis.document={createElement:make}
+  try{
+    const n=new Night({v,assets:{concrete:make(),road:make(),cabins:make(),coach:side}})
+    for(const age of [1,3]){
+      n.set(1,age);drawn.length=0
+      n.terminal(0,3)
+      assert.equal(drawn.filter(x=>x===side).length,1)
+      assert.ok(drawn.includes(n.maps.get('express')))
+    }
+  }finally{delete globalThis.document}
+})

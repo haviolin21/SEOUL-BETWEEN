@@ -199,8 +199,8 @@ export class Bridge {
         v.glow(x-1.12,top+.18,z,.37,'#fff3d5',.77)
       }
       if(z===22||z===112){
-        v.tube([x,2.65,z],[x-1.2,2.65,z],.095,steel)
-        v.tex(this.tag,[x-1.47,3.03,z],[x+.06,3.03,z],[x-1.47,2.55,z],3,1)
+        v.tube([x,3.6,z],[x-2.5,3.6,z],.072,steel)
+        v.tex(this.tag,[x-2.59,4.08,z],[x-.63,4.08,z],[x-2.59,3.46,z],3,1)
       }
     }
   }
