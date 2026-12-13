@@ -31,7 +31,7 @@ import {Soundscape} from '../dist/sound.js'
 test('Four chapters link to 12 stops with 48 distinct memories',()=>{
   assert.deepEqual(places.map(place=>place.slug),['jamsil','terminal','park','euljiro'])
   for(let place of places){
-    assert.deepEqual(place.notes.map(n=>n.at),[8,81,167])
+    assert.deepEqual(place.notes.map(n=>n.at),[5,16,27])
     assert.ok(place.notes.every(n=>n.text.length===4&&n.text.every(Boolean)))
   }
   assert.equal(new Set(places.flatMap(p=>p.notes.flatMap(n=>n.text))).size,48)
@@ -41,7 +41,7 @@ test('Every sound source starts before its stop time is scheduled',()=>{
   function node(){
     let at
     return {
-      connect(dest){return dest},frequency:param,gain:param,
+      connect(dest){return dest},disconnect(){},frequency:param,gain:param,
       start(t){at=t},stop(t){assert.ok(t>at)}
     }
   }
@@ -49,5 +49,5 @@ test('Every sound source starts before its stop time is scheduled',()=>{
   sound.a={currentTime:23,createOscillator:node,createGain:node,createBufferSource:node,createBiquadFilter:node}
   sound.out=node()
   sound.step(false,0);sound.step(true,4);sound.shift()
-  for(let chapter of [1,2,3])sound.cue(chapter)
+  for(let chapter of [1,2,3]){sound.cue(chapter);sound.shift(2.55,chapter)}
 })

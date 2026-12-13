@@ -1,3 +1,6 @@
+import {flood,carnival,press} from './reveals.js'
+import {CROSSING,SHOT,CUT,ROUTE,orderFrom,destinations,firstTrain,shot} from './sequence.js'
+import {Passage} from './singularity.js'
 import {Bridge} from './bridge.js'
 import {years,clamp,tau} from './horizon.js'
 import {Soundscape} from './sound.js'
@@ -15,9 +18,11 @@ const p={x:0,y:1.62,z:0,w:innerWidth,h:innerHeight,yaw:-.27,tilt:.005}
 const sound=new Soundscape(),keys=new Set()
 let active=false,auto=false,run=false,first=true,year=1,bridge,time=0,train=20,step=0,count=0
 let travel=null,prev=0,drag=null,pad=null,jx=0,jy=0,direction=1,nextNote=null,elapsed=0
+let film=null,lens,origin=20,arrival=0
 let limit=1.38,oldMetres=-1,ended=false,looked=false
 const motion=matchMedia('(prefers-reduced-motion: reduce)').matches
 $('bob').checked=!motion
+$('gentle').checked=motion
 const coarse=matchMedia('(pointer:coarse),(max-width:760px)').matches
 const notices=new Map()
 function notify(text,ms=3300,id='notice'){
@@ -26,11 +31,15 @@ function notify(text,ms=3300,id='notice'){
   clearTimeout(notices.get(id));notices.set(id,setTimeout(()=>{el.classList.remove('show');el.textContent=''},ms))
 }
 function render(markers){
-  if(chapter)night.render(p,time,markers,active?elapsed:0)
+  if(chapter){
+    p.since=time-arrival
+    p.fold=travel&&!travel.gentle&&year===2&&travel.to===2?clamp((travel.age-.5)*2,0,1):1
+    night.render(p,time,markers,active?elapsed:0)
+  }
   else bridge.render(p,time,train,markers)
 }
-function setupPlace(){
-  chapter=fromHash()
+function setupPlace(index=fromHash()){
+  chapter=index
   const place=info()
   document.title='SEOUL, BETWEEN · '+place.title
   world.setAttribute('aria-label',place.place+'의 산책로')
@@ -41,12 +50,12 @@ function setupPlace(){
   $('clock').textContent=place.clock
   $('guide').textContent=place.guide+' 아래 연도를 눌러 언제든 시간을 바꿀 수 있어요.'
   $('nextPlace').textContent='다음 장소 · '+places[(chapter+1)%places.length].place
-  for(let [i,button] of [...$('choices').children].entries()){
+  for(let [i,button] of [...$('locations').children].entries()){
     if(chapter===i)button.setAttribute('aria-current','location')
     else button.removeAttribute('aria-current')
   }
   if(!chapter)night.release()
-  home()
+  reset()
 }
 function layout(){
   p.w=innerWidth;p.h=innerHeight
@@ -57,52 +66,192 @@ function layout(){
   world.width=Math.round(p.w*d);world.height=Math.round(p.h*d)
   c.setTransform(world.width/p.w,0,0,world.height/p.h,0,0)
   if(!active)frameCover()
+  if(film?.paused){pose(elapsed);drawScene()}
   frames=0
 }
 function frameCover(){
   let a=p.w/p.h
+  p.z=p.x=0
   p.yaw=-clamp(a*.186,.168,.345);p.tilt=a<.9?-.043:.003
   if(chapter){
     p.yaw=chapter===1?(a<.9?.235:.027):chapter===2?(a<.9?-.188:-.061):-.038
     p.tilt=chapter===1?.062:chapter===2?.084:.077
   }
-  train=Math.max(16,Math.min(37,30/a))
+  if(year===3&&!chapter){p.yaw=a<.9?-.94:-.75;p.tilt=.135}
+  if(year===2&&chapter===3)p.tilt=a<.9?.54:.34
+  if(year===3&&chapter===1){p.yaw=.76;p.tilt=.27;p.z=3.41;p.x=.51}
+  if(year===0&&chapter===2)p.tilt=.17
+  origin=train=Math.max(16,Math.min(37,30/a))
 }
 function yearNow(i){
   if(chapter&&bridge.structure){bridge.structure.dispose();bridge.structure=null}
   if(bridge.era!==i)bridge.setYear(i)
   if(chapter&&(night.id!==chapter||night.era!==i))night.set(chapter,i)
-  year=i
+  year=i;arrival=time
   uiYears.forEach((btn,n)=>btn.setAttribute('aria-pressed',String(n===i)))
 }
+function clearPassage(){
+  travel=null
+  document.body.classList.remove('crossing')
+  $('veil').style.opacity='0'
+}
 function jump(i,manual=true){
-  if(manual&&(active||i!==1))first=false
-  if(!active&&i===1)first=true
-  if(travel) {travel=null;$('veil').style.opacity='0'}
-  if(year===i)return
-  travel={to:i,age:0,changed:false,manual}
-  sound.shift()
+  if(manual)first=!active&&i===1
+  if(travel?.to===i)return
+  if(travel)clearPassage()
+  if(year===i){frames=0;return}
+  const gentle=$('gentle').checked
+  const duration=gentle?.52:manual?1.34:CROSSING
+  travel={to:i,age:0,changed:false,manual,gentle,duration}
+  if(!gentle){
+    if(chapter<2){render(false);lens.capture(world)}
+    document.body.classList.add('crossing')
+  }
+  if(active&&!gentle)sound.shift(duration,chapter)
+  else sound.channel()
 }
 function shifting(dt){
   if(!travel)return
-  travel.age+=dt/(motion?.22:1.32)
-  const v=travel.age
-  $('veil').style.opacity=String(Math.sin(Math.PI*Math.min(v,1))**2*(motion?.22:.88))
+  const v=travel.age=Math.min(1,travel.age+dt/travel.duration)
+  if(travel.gentle)$('veil').style.opacity=String(.7*Math.sin(Math.PI*v)**2)
   if(v>=.5&&!travel.changed){
     travel.changed=true
     yearNow(travel.to)
-    if(!active)frameCover()
+    if(film)pose(CUT+CROSSING*.51)
+    else if(!active)frameCover()
     else if(year===3)train=p.z+19
     else if(travel.manual)train=p.z+52
-    if(active)notify(years[year],2150,'eraCue')
+    if(!travel.gentle&&chapter===0){render(false);lens.capture(world)}
   }
-  if(v>=1){travel=null;$('veil').style.opacity=0}
+  if(v>=1){
+    clearPassage()
+    if(active)notify(years[year],1550,'eraCue')
+    if(film)caption()
+  }
+}
+function drawScene(){
+  if(!travel||travel.gentle){render(active&&!film);return}
+  const t=travel.age
+  if(chapter===0)lens.draw(c,p.w,p.h,t)
+  else if(chapter===1){
+    if(travel.changed){render(false);lens.capture(world)}
+    flood(c,p.w,p.h,lens.frame,t)
+  }
+  else{
+    render(false)
+    if(chapter===2)carnival(c,p.w,p.h,t)
+    else{if(t<.5)lens.capture(world);press(c,p.w,p.h,t,lens.frame)}
+  }
+}
+function syncURL(i){
+  if(location.hash!=='#'+places[i].slug)history.replaceState(null,'','#'+places[i].slug)
+}
+function changeLocation(i){
+  if(film){sceneAt(film.order.indexOf(i));return}
+  if(chapter===i)return
+  const moving=auto
+  syncURL(i);setupPlace(i)
+  if(active)walk(moving)
+  drawScene();prev=performance.now()
+}
+function caption(){
+  $('subtitle').textContent=info().place+'　·　'+years[year]+'　/　'+info().clock
+}
+function pose(t){
+  Object.assign(p,shot(chapter,t,p.w<p.h,$('gentle').checked))
+}
+function pauseFilm(paused){
+  film.paused=paused
+  const name=paused?'계속 보기':'일시정지'
+  $('pause').title=name;$('pause').setAttribute('aria-label',name)
+  $('transport').setAttribute('d',paused?'M7 5v14l11-7Z':'M8 5v14M16 5v14')
+  sound.pause(paused);prev=performance.now()
+}
+function sceneAt(i){
+  const id=film.order[i]
+  syncURL(id)
+  film.index=i;film.done=false
+  setupPlace(id)
+  $('pause').hidden=false
+  $('skip').firstChild.nodeValue=i===film.order.length-1?'결말 보기 ':'다음 장면 '
+  pauseFilm(false);caption();pose(0)
+  $('locations').style.setProperty('--progress',0)
+  render(false)
+  prev=performance.now()
+}
+function beginFilm(id=chapter){
+  active=true
+  film={order:orderFrom(id)}
+  $('cinema').hidden=false
+  document.body.classList.add('playing','filming')
+  if(!sound.muted)sound.start().then(icon)
+  sceneAt(0)
+}
+function finishFilm(){
+  film.done=true
+  pauseFilm(true)
+  $('pause').hidden=true
+  $('skip').firstChild.nodeValue='다시 보기 '
+  $('locations').style.setProperty('--progress',1)
+  $('veil').style.opacity=0
+}
+function skip(){
+  if(film.done)sceneAt(0)
+  else if(film.index<film.order.length-1)sceneAt(film.index+1)
+  else{
+    if(travel)clearPassage()
+    yearNow(destinations[chapter]);elapsed=SHOT;arrival=time-2.04;pose(elapsed);caption();render(false)
+    finishFilm()
+  }
+}
+function leaveFilm(){
+  if(!film)return
+  film=null
+  sound.channel();sound.pause(false)
+  $('cinema').hidden=true
+  document.body.classList.remove('filming')
+  $('locations').style.removeProperty('--progress')
+  clearPassage()
+}
+function explore(){
+  if(travel)yearNow(travel.to)
+  leaveFilm();release();first=year===1;looked=true
+  p.y=1.62;p.tilt=clamp(p.tilt,-.32,.31)
+  if(chapter===1&&year!==3)p.yaw=.19
+  if(chapter&&first)cued=false
+  walk(false);prev=performance.now()
+  notify(coarse?'왼쪽 원으로 걷고 화면을 끌어 둘러보세요.':'W A S D 로 걷고 화면을 끌어 둘러보세요.',2300)
+}
+function storyBeat(){
+  if(!first)return
+  if(chapter===0)train=firstTrain(origin,elapsed)
+  else if(!cued&&elapsed>=.32){
+    cued=true;sound.cue(chapter)
+    if(!film)notify(info().event,2200)
+  }
+  if(elapsed>=CUT){first=false;jump(destinations[chapter],false)}
+}
+function playShot(dt){
+  elapsed+=dt
+  pose($('gentle').checked&&year!==1?SHOT:elapsed)
+  $('locations').style.setProperty('--progress',Math.min(1,elapsed/SHOT))
+  storyBeat()
+  const last=film.index===film.order.length-1
+  if(elapsed>=SHOT){
+    if(last)finishFilm()
+    else sceneAt(film.index+1)
+    return true
+  }
+  if(!last&&elapsed>SHOT-.32)$('veil').style.opacity=String((elapsed-SHOT+.32)/.32)
+  else if(film.index>0&&elapsed<.33)$('veil').style.opacity=String(1-elapsed/.33)
+  else if(!travel)$('veil').style.opacity=0
+  return false
 }
 function walk(on){
   auto=on
   if(on){
-    direction=p.z>=179.9?-1:p.z<=.1?1:Math.cos(p.yaw)>=0?1:-1
-    if(direction===-1&&p.z>179){p.yaw=-Math.PI+.22;p.tilt=0;looked=false}
+    direction=p.z>=ROUTE-.1?-1:p.z<=.1?1:Math.cos(p.yaw)>=0?1:-1
+    if(direction===-1&&p.z>ROUTE-1){p.yaw=-Math.PI+.22;p.tilt=0;looked=false}
     else if(direction===1&&p.z<.1&&Math.cos(p.yaw)<0){p.yaw=-.22;p.tilt=0;looked=false}
   }
   $('walk').classList.toggle('active',on)
@@ -113,24 +262,25 @@ function resetPad(){
 }
 function release(){keys.clear();resetPad();drag=null}
 function reset(){
-  frames=0;first=true;travel=null;cued=false;nextNote=null;$('nextPlace').hidden=true;
-  oldMetres=0;$('distance').textContent='0 / 180 m';time=elapsed=count=step=0;ended=looked=false;run=false
-  p.x=p.z=0;p.y=1.62;frameCover()
+  sound.channel();clearPassage();frames=0;first=true;cued=false;nextNote=null;$('nextPlace').hidden=true;
+  oldMetres=0;$('distance').textContent='0 / '+ROUTE+' m';time=elapsed=count=step=0;ended=looked=false;run=false
+  p.x=p.z=0;p.y=1.62;yearNow(1);frameCover()
   $('veil').style.opacity=0;$('rush').classList.remove('active');$('read').hidden=true
   $('notice').classList.remove('show');$('eraCue').classList.remove('show')
-  yearNow(1);walk(false);release()
+  walk(false);release()
 }
 function home(){
-  active=false;frames=0;document.body.classList.remove('playing');reset()
+  leaveFilm();active=false;frames=0;document.body.classList.remove('playing');reset()
 }
 function start(guided){
   if(!active){
-    active=true
+    if(travel){yearNow(travel.to);clearPassage();frameCover()}
+    prev=performance.now();active=true
     document.body.classList.add('playing')
     if(!sound.muted)sound.start().then(icon)
     if(year!==1)first=false
     elapsed=0
-    notify(guided?'자동으로 걸어갑니다. 화면을 드래그해 주변을 둘러보세요.':coarse?'왼쪽 원으로 이동하고 화면을 끌어 둘러보세요.':'W A S D 로 이동하고 화면을 드래그해 둘러보세요.',4400)
+    notify(guided?'자동으로 걸어갑니다. 화면을 드래그해 주변을 둘러보세요.':coarse?'왼쪽 원으로 이동하고 화면을 끌어 둘러보세요.':'W A S D 로 이동하고 화면을 드래그해 둘러보세요.',2300)
   }
   walk(guided)
 }
@@ -141,7 +291,7 @@ function icon(){
 }
 async function audio(){
   sound.muted=!sound.muted
-  if(!sound.muted)await sound.start()
+  if(!sound.muted){await sound.start();if(film?.paused)sound.pause(true)}
   sound.volume();icon()
   notify(sound.muted?'소리를 껐습니다.':'소리를 켰습니다.',1600)
 }
@@ -153,7 +303,7 @@ async function fullscreen(){
     else notify('이 브라우저는 전체 화면을 지원하지 않습니다.')
   }catch{notify('이 창에서는 전체 화면으로 전환할 수 없습니다.')}
 }
-function show(id){release();$(id).showModal()}
+function show(id){release();sound.pause(true);$(id).showModal()}
 function read(){
   const n=nextNote
   if(!n){notify('산책로 왼쪽의 금빛 표식에 다가가 보세요.');return}
@@ -163,7 +313,7 @@ function read(){
   d.querySelector('p').textContent=n.text[year];show('memory')
 }
 function photograph(){
-  if(!active||document.querySelector('dialog[open]'))return
+  if(!active||film||document.querySelector('dialog[open]'))return
   const d=$('photo'),save=d.querySelector('a'),now=years[year]
   // Only capture the scenery. Dialog dismissal and export have independent lifetimes.
   render(false)
@@ -175,18 +325,17 @@ function photograph(){
   }catch{notify('사진을 만들 수 없습니다. 그래픽 품질을 낮춰 보세요.')}
 }
 function action(id,fn){$(id).addEventListener('click',e=>{e.currentTarget.blur();fn()})}
-action('choose',()=>show('placesBox'))
-action('nextPlace',()=>{location.hash=places[(chapter+1)%places.length].slug})
+action('film',()=>beginFilm())
+action('pause',()=>pauseFilm(!film.paused))
+action('skip',skip);action('explore',explore)
+action('nextPlace',()=>changeLocation((chapter+1)%places.length))
 places.forEach((item,i)=>{
   const button=document.createElement('button')
-  button.innerHTML='<small>0'+(i+1)+'</small><span>'+item.place+'<em>'+item.title+'</em></span><time>'+item.clock+'</time>'
-  button.onclick=()=>{
-    $('placesBox').close()
-    if(i!==chapter)location.hash=item.slug
-  }
-  $('choices').append(button)
+  button.textContent=item.place
+  button.onclick=()=>{button.blur();changeLocation(i)}
+  $('locations').append(button)
 })
-action('begin',()=>start(false));action('tour',()=>start(true))
+action('begin',()=>start(false))
 action('walk',()=>walk(!auto));action('homeBtn',home)
 action('rush',()=>{$('rush').classList.toggle('active',run=!run)})
 action('how',()=>show('helpBox'));action('expand',fullscreen);action('sound',audio)
@@ -194,7 +343,7 @@ action('read',read);action('snap',photograph)
 $('quality').onchange=layout
 for(let d of document.querySelectorAll('dialog')){
   d.onclick=e=>{if(e.target.closest('.done,.close'))d.close()}
-  d.onclose=()=>{release();prev=performance.now();document.activeElement?.blur()}
+  d.onclose=()=>{release();sound.pause(!!film?.paused);prev=performance.now();document.activeElement?.blur()}
 }
 uiYears.forEach((btn,i)=>btn.onclick=()=>{btn.blur();jump(i)})
 addEventListener('keydown',e=>{
@@ -204,9 +353,17 @@ addEventListener('keydown',e=>{
   const code=e.code
   if(code==='Space'||code.startsWith('Arrow'))e.preventDefault()
   if(e.repeat)return
+  if(film&&code==='Escape'){home();return}
   if(code==='KeyH'||code==='Escape'&&active){show('helpBox');return}
   if(code==='KeyF'){fullscreen();return}
   if(code==='KeyM'){audio();return}
+  if(film){
+    if(code==='Space')film.done?sceneAt(0):pauseFilm(!film.paused)
+    if(code==='ArrowRight')skip()
+    if(code==='ArrowLeft')sceneAt(Math.max(0,film.index-1))
+    if(code==='KeyR')sceneAt(0)
+    return
+  }
   if(code==='KeyT'){jump(((travel?.to??year)+1)%4);return}
   if(code==='KeyR'){reset();return}
   if(code==='Space'){if(active)walk(!auto);else start(true);return}
@@ -222,7 +379,7 @@ addEventListener('keyup',e=>keys.delete(e.code))
 addEventListener('blur',release)
 document.addEventListener('visibilitychange',()=>{release();sound.volume();prev=performance.now()})
 world.onpointerdown=e=>{
-  if(!active||drag)return
+  if(!active||film||drag)return
   world.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY}
 }
 world.onpointermove=e=>{
@@ -250,7 +407,7 @@ function animate(dt){
   const s=down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')+jx
   const speed=run||down('ShiftLeft','ShiftRight')?4.75:1.82
   const oldX=p.x,oldZ=p.z
-  if(!looked&&elapsed<3.9){
+  if(!looked&&year===1&&elapsed<3.9){
     const aim=chapter===1?.22:chapter===2?-.125:chapter===3?0:elapsed<1.4?-.012:-.082
     p.yaw+=(aim-p.yaw)*(1-Math.exp(-dt*1.55))
   }
@@ -259,7 +416,11 @@ function animate(dt){
     p.x+=(-1.02-p.x)*(1-Math.exp(-dt*.63))
     if(!looked&&elapsed>=3.9){
       let a=direction<0?-Math.PI+.23:chapter?.063-.14*Math.sin(elapsed*.31):-.24-.19*Math.sin(elapsed*.184)
-      p.yaw+=(a-p.yaw)*(1-Math.exp(-dt*.47))
+      const look=direction===1&&year===destinations[chapter]&&time-arrival<6.6&&!$('gentle').checked
+      if(look)a=[-.918,.83,-.36,0][chapter]
+      const k=1-Math.exp(-dt*(look?1.38:.73))
+      p.yaw+=(a-p.yaw)*k
+      p.tilt+=((look?[.14,.26,.2,.42][chapter]:.012)-p.tilt)*k
     }
   }else{
     const d=dt*speed/Math.max(1,Math.hypot(f,s))
@@ -267,37 +428,30 @@ function animate(dt){
     p.z+=d*(f*Math.cos(p.yaw)-s*Math.sin(p.yaw))
   }
   p.x=clamp(p.x,-3.04,1.97)
-  if(p.z>=180&&!ended){
-    p.z=180;walk(false);ended=true
-    notify('180 m 산책을 마쳤습니다. 자동 산책을 누르면 돌아갑니다.',4900)
-  }else if(p.z<179)ended=false
+  if(p.z>=ROUTE&&!ended){
+    p.z=ROUTE;walk(false);ended=true
+    notify('산책을 마쳤습니다. 다른 장소를 골라 보세요.',2800)
+  }else if(p.z<ROUTE-1)ended=false
   if(p.z<=0&&auto&&direction===-1){walk(false);notify('출발점에 도착했습니다. R 키로 다시 시작할 수 있어요.')}
   if(p.z<0&&oldZ===0&&f<0&&!keys.has('atStart')){notify('산책로의 시작점입니다. 앞쪽으로 걸어 보세요.');keys.add('atStart')}
   if(p.z>.15)keys.delete('atStart')
-  p.z=clamp(p.z,0,180)
+  p.z=clamp(p.z,0,ROUTE)
   let distance=Math.hypot(p.x-oldX,p.z-oldZ)
   step+=distance/(speed>3?1.46:.88)
   if(step>=1){step%=1;sound.step(speed>3,count++,year===3)}
   let y=1.62+($('bob').checked&&distance>.0001?.022*Math.sin(step*tau):0)
   p.y+=(y-p.y)*Math.min(1,dt*26)
   if(Math.round(p.z)!==oldMetres){
-    oldMetres=Math.round(p.z);$('distance').textContent=oldMetres+' / 180 m'
+    oldMetres=Math.round(p.z);$('distance').textContent=oldMetres+' / '+ROUTE+' m'
   }
   $('nextPlace').hidden=!ended
-  nextNote=info().notes.find(n=>Math.abs(n.at-p.z)<5.4)
+  nextNote=info().notes.find(n=>Math.abs(n.at-p.z)<4.5)
   $('read').hidden=!nextNote
   elapsed+=dt
-  if(chapter){
-    if(first&&!cued&&elapsed>1.32){
-      cued=true
-      sound.cue(chapter)
-      notify(info().event,3100)
-    }
-    if(first&&elapsed>7.2){first=false;jump(chapter===3?2:0,false)}
-  }else if(year!==3){
-    train-=dt*(7.7+Math.min(1,elapsed/2)*8.1)
-    if(first&&train-p.z<-189){first=false;jump(3,false)}
-    if(train<p.z-343)train=p.z+204
+  if(first)storyBeat()
+  else if(!chapter&&year!==3){
+    train-=dt*17.5
+    if(train<p.z-123)train=p.z+134
   }
 }
 let frames=0,slow=0
@@ -308,29 +462,32 @@ function tick(now){
   if(now-prev<(!active&&!travel?60:($('quality').value==='low'?32:14)))return
   const gap=(now-prev)/1000
   const dt=clamp(gap,.001,auto?.4:.16);prev=now
-  if(modal){sound.tick(0,year,p.yaw,false);return}
+  if(modal||film?.paused)return
   if(!active&&motion&&!travel&&frames>0)return
   time+=dt
-  if(active)animate(dt)
-  shifting(Math.min(gap,.38))
-  sound.tick(chapter?500:train-p.z,year,p.yaw,active,chapter)
-  render(active)
+  const delta=Math.min(gap,.55)
+  if(film){if(playShot(delta))return}
+  else if(active&&!travel)animate(dt)
+  shifting(delta)
+  sound.tick(chapter?500:train-p.z,year,p.yaw,active&&!travel,chapter)
+  drawScene()
   frames++
   if(active&&$('quality').value==='auto'&&frames>2&&limit>.78){
     slow=gap>.052?slow+(gap>.12?3:1):Math.max(0,slow-1)
     if(slow>=9){
-      slow=0;limit=gap>.12?.78:Math.max(.78,Math.min(limit,devicePixelRatio)-.22);layout()
+      slow=0;limit=gap>.12?.78:Math.max(.78,Math.min(limit,devicePixelRatio)-.22);layout();drawScene()
     }
   }
 }
 async function init(){
   const [sky,road,concrete]=await Promise.all(['sky','asphalt','concrete'].map(load))
   bridge=new Bridge(c,{sky,road,concrete})
+  lens=new Passage(bridge.sky)
   night=new Night(bridge)
   setupPlace();layout()
   addEventListener('hashchange',()=>{
     document.querySelector('dialog[open]')?.close()
-    setupPlace();render(false)
+    leaveFilm();active=false;document.body.classList.remove("playing");setupPlace();render(false)
   })
   addEventListener('resize',layout)
   render(false)

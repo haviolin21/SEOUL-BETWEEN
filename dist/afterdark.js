@@ -121,7 +121,7 @@ function terminal(s,b,z,j){
 function alley(s,b,z,j){
   for(let side of [-1,1]){
     let i=wrap(j+(side>0?1:7),8),n=rand(676+i*137),x=side*(4.22+(i%3)*.17)
-    let h=s.era===2?16+n()*5:7.2+n()*5
+    let h=s.era===2?8+n()*4:7.2+n()*5
     const col=neon[i]
     b.box(x+side*3.25,h/2,z+3.3,6.5,h,6.6,i%2?'#535760':'#726562')
     b.side(s.store(i),x-side*.02,.15,z,6.59,3.77,2,side>0)
@@ -304,10 +304,18 @@ export class AfterDark extends Stage{
     super(s.base.sky.gl,s.assets,s.era,s.id)
     this.deck=new T.Group();this.scene.add(this.deck)
     const floor=new Batch(this,this.deck),pic=ground(s)
-    floor.quad([-5,0,348],[5,0,348],[5,0,-156],[-5,0,-156],'#ffffff',4,pic,1,38)
+    if(s.id===3&&s.era===2){
+      // Subdivide the road so it follows the same arc as the buildings.
+      for(let z=-108;z<180;z+=3){
+        floor.quad([-5,0,z+3],[5,0,z+3],[5,0,z],[-5,0,z],'#ffffff',4,pic,1,.25)
+        const uv=floor.trays.get(pic).uv
+        for(let k=uv.length-7;k<uv.length;k+=2)uv[k]+=z/12
+        for(let x of [-2.62,2.62])floor.box(x,.025,z+1.5,.042,.02,2.98,'#7affff',5)
+      }
+    }else floor.quad([-5,0,348],[5,0,348],[5,0,-156],[-5,0,-156],'#ffffff',4,pic,1,38)
     for(let side of [-1,1])floor.box(side*24,-.074,95,38,.09,500,'#253135')
     floor.finish()
-    this.fx=s.fx=[];this.rides=[];this.blocks=[]
+    this.fx=s.fx=[];this.rides=[];this.blocks=[];this.coaches=[]
     let l=[0,7,11,6.6][s.id],offset=[0,2,6,2.85][s.id]
     const build=(z,fn)=>{
       const group=new T.Group(),b=new Batch(this,group)
@@ -326,8 +334,16 @@ export class AfterDark extends Stage{
       for(let i=-6;i<=20;i++){
         const z=9+i*13-(i<0?13:0)
         build(z+5,b=>{
-          if(i===0)this.bus=b.parent
-          bus(s,b,4.95,z,wrap(i,5))
+          if(s.era===3){
+            // Local pivot at axle height, so rotation does not depend on the bay number.
+            const coach=new T.Group(),body=new Batch(this,coach)
+            b.parent.add(coach)
+            bus(s,body,0,-5.4,wrap(i,5));body.finish()
+            this.coaches.push({coach,i,z})
+          }else{
+            if(i===0)this.bus=b.parent
+            bus(s,b,4.95,z,wrap(i,5))
+          }
         })
       }
     }
@@ -346,8 +362,15 @@ export class AfterDark extends Stage{
     this.motes=Array.from({length:146},(_,j)=>[3.68*Math.sin(21.62*j),.34+2.71*Math.abs(Math.sin(j*19)),j*1.42])
   }
   render(s,v,t,elapsed,p){
+    const f=p.fold??1
+    this.uniforms.fold.value=f
+    for(const {coach,i,z} of this.coaches){
+      const q=t*.52+i*3.89,ascent=Math.min(1,(p.since??5)/5)
+      coach.position.set(7.25+1.19*Math.sin(q*.51),1.05+2.77*ascent+.42*Math.sin(q)+Math.abs(i%4)*2.5,-z-5.4)
+      coach.rotation.set(.21+.13*Math.sin(q),-.18+.19*Math.cos(q),-.12+.14*Math.cos(q))
+    }
     if(this.bus){
-      let u=this.era===1?Math.min(9,Math.max(0,elapsed-1.3)):0
+      let u=this.era===1?Math.min(9,Math.max(0,elapsed-.52)*1.78):0
       this.bus.position.set(Math.min(4,u*u*.215),0,.87*u*u)
       this.bus.visible=u<8.9&&v.z<78
     }
@@ -357,9 +380,21 @@ export class AfterDark extends Stage{
       for(const child of hub.children)if(child.isGroup)child.rotation.z=-hub.rotation.z
     }
     this.draw(s.base.sky,v,t,0,p.economy)
-    for(let f of this.fx)if(Math.abs(v.z-f[2])<39)v.glow(...f)
+    for(let f of this.fx)if(Math.abs(v.z-f[2])<39){
+      if(s.id===3&&s.era===2&&f[2]>v.z+10){
+        if(this.uniforms.fold.value<.98)continue
+        const a=(f[2]-v.z-10)/15
+        v.glow(f[0],15-(15-f[1])*Math.cos(a),v.z+10+(15-f[1])*Math.sin(a),...f.slice(3))
+      }else v.glow(...f)
+    }
     if(this.bus&&s.on&&v.z<9-this.bus.position.z){
       for(let k of [-1,1])v.glow(4.95+this.bus.position.x+k*.9,.72,9-this.bus.position.z,1.26,'#ffd489',.64)
+    }
+    if(s.id===2&&this.era===0){
+      for(let i=0;i<96;i++){
+        let a=i*tau/96+t*.058
+        v.glow(-10.8+7.8*Math.cos(a),9.2+7.8*Math.sin(a),33.31,.83,i%4?'#ffca6b':'#ff6659',.57)
+      }
     }
     if(s.id===2||this.wild)for(let [x,y,z] of this.motes)if(Math.abs(z-v.z)<22){
       v.glow(x+.29*Math.cos(t+z),y+.21*Math.sin(t+z),z,.097,'#ffeb98',.52+.33*Math.sin(t*.83+z))

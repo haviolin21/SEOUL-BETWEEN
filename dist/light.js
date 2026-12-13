@@ -6,13 +6,23 @@ export const vertex=`
   varying vec3 wp, N, base;
   varying float style;
   varying vec2 st;
-  uniform float clock;
+  uniform float clock,age,district,fold;
   void main(){
     vec4 p=modelMatrix*vec4(position,1.);
     if(finish>2.5 && finish<3.5){
       float wind=sin(1.31*clock+p.z*.67+sin(p.x*1.3+clock*.62));
       p.x+=wind*uv.y*.038;
       p.z+=wind*uv.y*.019;
+    }
+    if(district>2.5 && age>1.5 && age<2.5){
+      // Roll the entire street around a horizontal axis ahead of the viewer.
+      float edge=cameraPosition.z-10.-(1.-smoothstep(0.,1.,fold))*62.;
+      float bend=clamp((edge-p.z)/15.,0.,3.141593);
+      float beyond=max(0.,edge-p.z-47.12389);
+      if(bend>0.){
+        p.z=edge-(15.-p.y)*sin(bend)+beyond;
+        p.y=15.-(15.-p.y)*cos(bend);
+      }
     }
     wp=p.xyz;
     N=mat3(modelMatrix)*normal;
@@ -186,6 +196,21 @@ export const nocturne=`
       col=mix(col,mirror,clamp(shine,.08,.89));
       if(old)col+=vec3(.011,.047,.049);
       col*=.58+.42*smoothstep(0.,1.,abs(abs(x)-(terminal?4.7:3.95)));
+    }
+    if(ground && !terminal && !park && age>1.5 && !old && y>.095){
+      col=mix(col,vec3(.075,.17,.22)*(.92+noise),smoothstep(.09,1.8,y));
+      col+=vec3(.15,.89,1.)*(1.-smoothstep(.019,.053,abs(x)))*step(.44,fract(y*.22));
+    }
+    if(!terminal && !park && age>1.5 && !old){
+      col*=vec3(.79,1.09,1.27);
+      col+=vec3(.015,.12,.18)*smoothstep(1.,11.,y);
+    }
+    if(old && terminal && y>2.){
+      col+=vec3(.042,.137,.161)*smoothstep(2.,5.,y);
+      float caustic=pow(abs(sin(x*2.+clock+z*.51)+sin(y*4.+clock*.33+x*.65))*.5,7.);
+      col+=vec3(.07,.25,.27)*caustic;
+      if(style>1.5&&style<2.5)col+=base*s.rgb*.44;
+      if(style>4.5)col+=vec3(.66,.63,.46);
     }
     if(old){
       float moonbeam=pow(.5+.5*cos(.76*(x+.24*y)+.42*z),5.);

@@ -1,3 +1,4 @@
+import {fireworks} from './reveals.js'
 import {AfterDark} from './afterdark.js'
 import {waterFilm} from './grove.js'
 import {clamp,canvas,gradient,rand,tau} from './horizon.js'
@@ -182,7 +183,7 @@ export class Night {
       }
     }
     let moon=[v.x+11,v.y+27,v.z+98]
-    v.glow(...moon,12,'#ffeab7',.34);v.disk(...moon,1.64,'#fff7db')
+    if(id!==2||this.era!==0){v.glow(...moon,12,'#ffeab7',.34);v.disk(...moon,1.64,'#fff7db')}
     c.fillStyle='#15212d';c.fillRect(0,v.cy,v.w,v.h)
     for(let i of this.order(8,0,52)){
       const z=i*8
@@ -249,22 +250,23 @@ export class Night {
     }
     for(let j of this.order(13,9,55)){
       const i=((j%5)+5)%5
-      const elapsed=active&&this.era===1&&j===0?Math.max(0,t-1.3):0
-      const x=4.84+Math.min(4,.21*elapsed*elapsed),z=9+j*13-(j<0?13:0)-.87*elapsed*elapsed
-      v.panel(x-1.44,.25,3.62,z,z+10.8,['#913439','#165577','#1e655e','#813d49','#a1623d'][i])
-      v.panel(x-1.45,1.67,3.41,z,z+10.8,'#0c202d')
-      for(let a=0;a<8;a++)v.panel(x-1.46,1.92,3.18,z+a*1.3+.2,z+a*1.3+1.34,on?'#967354':'#162632')
-      for(let a of [z+1.92,z+8.9])v.disk(x-1.4,.5,a,.5,'#0b1320')
-      if(v.z<z)this.billboard(x,z,.08,3.12,3.59,this.map('b'+i,()=>coach(i,this.era)))
-      if(v.z>z+10.8)this.billboard(x,z+10.8,.08,3.12,3.59,this.map('rear'+i,()=>paint(450,520,(c,text,box)=>{
+      const elapsed=this.era===1&&j===0?Math.max(0,t-.52)*1.78:0
+      const x=(night?7.25:4.84)+Math.min(4,.21*elapsed*elapsed),z=9+j*13-(j<0?13:0)-.87*elapsed*elapsed
+      const lift=night?3.26+Math.abs(j%4)*1.68+.81*Math.sin(t*.51+j*3.7):0
+      v.panel(x-1.44,.25+lift,3.62+lift,z,z+10.8,['#913439','#165577','#1e655e','#813d49','#a1623d'][i])
+      v.panel(x-1.45,1.67+lift,3.41+lift,z,z+10.8,'#0c202d')
+      for(let a=0;a<8;a++)v.panel(x-1.46,1.92+lift,3.18+lift,z+a*1.3+.2,z+a*1.3+1.34,on?'#967354':'#162632')
+      for(let a of [z+1.92,z+8.9])v.disk(x-1.4,.5+lift,a,.5,'#0b1320')
+      if(v.z<z)this.billboard(x,z,.08+lift,3.12,3.59,this.map('b'+i,()=>coach(i,this.era)))
+      if(v.z>z+10.8)this.billboard(x,z+10.8,.08+lift,3.12,3.59,this.map('rear'+i,()=>paint(450,520,(c,text,box)=>{
         box(3,3,444,513,'#344150',35);box(15,22,420,215,'#131d29',23)
         box(15,255,420,65,'#942e30');text('DONG SEOUL',225,299,26)
         for(let x of [37,374])box(x,367,40,94,'#da5139',16)
         for(let j=0;j<6;j++)box(95,353+j*14,260,5,'#0c1723')
       })))
       for(let side of [-1,1]){
-        v.tube([x+side*1.42,2.68,z],[x+side*1.73,2.65,z],.079,'#151b20')
-        v.tube([x+side*1.7,2.76,z],[x+side*1.7,2.3,z],.18,'#192333')
+        v.tube([x+side*1.42,2.68+lift,z],[x+side*1.73,2.65+lift,z],.079,'#151b20')
+        v.tube([x+side*1.7,2.76+lift,z],[x+side*1.7,2.3+lift,z],.18,'#192333')
         if(!night&&v.z<z){
           v.glow(x+side*.96,.76,z,1.44,'#ffbd71',.54)
           v.glow(x+side*.96,.76,z,.43,'#ffdc89',.96)
@@ -307,7 +309,7 @@ export class Night {
       this.sky(p,t)
       if(this.id===1)this.terminal(elapsed,active)
       else if(this.id===2)park(this,t)
-      else alley(this,t)
+      else{v.fold=this.era===2;alley(this,t);v.fold=false}
       if(!p.economy)this.wet(t)
       else if(this.on){
         // Keep light pools when the device cannot afford the canvas reflection pass.
@@ -326,6 +328,19 @@ export class Night {
         if(this.id===1&&x<v.w*.72)continue
         c.fillStyle='#d9ffff32';c.fillRect(x,y,.72,a*13)
       }
+    }
+    if(this.id===2&&this.era===0)fireworks(v,p.since)
+    if(this.id===1&&this.era===3){
+      c.save();c.globalCompositeOperation='screen'
+      const r=rand(883)
+      for(let i=0;i<83;i++){
+        const x=v.w*r()+18*Math.sin(t*1.2+i),y=v.h*((r()+200-t*(.033+r()*.12))%1)
+        const radius=v.f*(.001+.012*r()**6)
+        c.strokeStyle='#b3f7ff60';c.lineWidth=Math.max(.5,radius*.09)
+        c.beginPath();c.arc(x,y,radius,0,tau);c.stroke()
+        c.strokeStyle='#cfffefb0';c.beginPath();c.arc(x,y,radius*.82,3.7,4.82);c.stroke()
+      }
+      c.restore()
     }
     if(active)this.base.trace(t,places[this.id].notes)
     c.fillStyle=gradient(c,0,v.h,[[0,'#040c2052'],[.45,'#02071700'],[1,'#03081c6e']])

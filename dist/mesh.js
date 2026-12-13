@@ -84,7 +84,7 @@ export class Stage{
     this.wild=era===3
     this.shaft=new T.Vector3(-.626,this.wild?.35:.141,-.781).normalize()
     this.uniforms={
-      district:{value:district},sun:{value:this.shaft},clock:{value:0},head:{value:0},age:{value:era},pass:{value:0},
+      fold:{value:1},district:{value:district},sun:{value:this.shaft},clock:{value:0},head:{value:0},age:{value:era},pass:{value:0},
       road:{value:this.map(assets.road)},grain:{value:this.map(assets.concrete)},
       toLight:{value:new T.Matrix4()},depthAtlas:{value:null},river:{value:null},dims:{value:new T.Vector2()},level:{value:.5},
       mist:{value:this.wild?new T.Vector3(.63,.8,.82):new T.Vector3(.87,.76,.68)},

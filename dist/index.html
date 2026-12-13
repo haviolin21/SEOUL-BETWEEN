@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#102238">
 <title>SEOUL, BETWEEN · 첫차가 지나가면</title>
-<meta name="description" content="잠실철교와 동서울터미널, 어린이대공원, 을지로에서 네 시대의 서울을 걸어 보세요.">
+<meta name="description" content="잠실철교와 동서울터미널, 어린이대공원, 을지로에서 네 시대의 서울을 만나 보세요.">
 <link rel="icon" href="mark.svg"><link rel="preload" as="font" type="font/woff2" href="assets/title.woff2" crossorigin>
 <link rel="stylesheet" href="main.css">
 </head>
@@ -24,6 +24,7 @@
 </svg>
 <canvas id="world" aria-label="잠실철교 위에서 바라보는 한강과 서울의 풍경"></canvas>
 <div id="shade"></div><div id="veil"></div>
+<nav id="locations" aria-label="장면 선택"></nav>
 <header>
  <div class="brand"><img src="mark.svg" alt=""><span>SEOUL, BETWEEN</span></div>
  <div class="tools">
@@ -35,11 +36,19 @@
  </div>
 </header>
 <main id="cover">
- <button class="chapter" id="choose" aria-haspopup="dialog"><span>CHAPTER 01</span><i></i><b>잠실철교</b><em>장소 선택 <svg viewBox="0 0 20 20"><path d="m5 8 5 5 5-5"/></svg></em></button>
+ <div class="chapter" id="choose"><span>CHAPTER 01</span><i></i><b>잠실철교</b></div>
  <h1>첫차가 지나가면</h1>
- <div class="actions"><button class="primary" id="begin"><span class="triangle"></span>산책 시작</button>
- <button id="tour"><svg><use href="#foot"/></svg>자동 산책</button></div>
+ <div class="actions"><button class="primary" id="film"><span class="triangle"></span>네 장면 보기 <small>40초</small></button>
+ <button id="begin"><svg><use href="#foot"/></svg>직접 걷기</button></div>
 </main>
+<div id="cinema" hidden>
+  <div id="subtitle" aria-live="polite"></div>
+  <div class="controls">
+    <button id="pause" aria-label="일시정지" title="일시정지"><svg viewBox="0 0 24 24"><path id="transport" d="M8 5v14M16 5v14"/></svg></button>
+    <button id="skip">다음 장면 <svg viewBox="0 0 24 24"><path d="m8 5 7 7-7 7"/></svg></button>
+    <button id="explore"><svg><use href="#foot"/></svg>여기서 걷기</button>
+  </div>
+</div>
 <div id="eraCue" aria-live="polite"></div>
 <div id="notice" role="status"></div>
 <div class="ingame" id="playtools">
@@ -56,16 +65,11 @@
  </nav>
 </footer>
 <div id="loading">서울의 풍경을 준비하고 있습니다</div>
-<dialog id="placesBox" aria-labelledby="placesHeading">
- <button class="icon close" aria-label="닫기"><svg><use href="#close"/></svg></button>
- <small>SEOUL, BETWEEN</small>
- <h2 id="placesHeading">장소 선택</h2>
- <div id="choices"></div>
-</dialog>
 <dialog id="helpBox">
  <button class="icon close" aria-label="닫기"><svg><use href="#close"/></svg></button>
  <small>SEOUL, BETWEEN</small>
- <h2>산책 안내</h2>
+ <h2>감상과 산책</h2>
+ <p>위에서 원하는 장소를 바로 선택하세요. ‘네 장면 보기’는 고른 장소부터 10초씩 이어집니다. 화면 아래에서 잠시 멈추거나 다음 장면으로 넘어갈 수 있어요.</p>
  <p id="guide">첫차가 지나가면 다른 해의 서울이 펼쳐집니다. 아래 연도를 눌러 언제든 시간을 바꿀 수 있어요.</p>
  <dl>
  <div><dt>걷기 · 달리기</dt><dd>W A S D · Shift</dd></div>
@@ -77,6 +81,7 @@
  </dl>
  <p class="mobileHelp">왼쪽 원을 밀어 걷고, 화면을 끌어 주변을 둘러보세요. 금빛 표식 가까이에서 기록을 열 수 있어요.</p>
  <label>그래픽 품질<select id="quality"><option value="auto">자동</option><option value="high">높음</option><option value="low">절전</option></select></label>
+ <label>시간 이동 효과 줄이기<input type="checkbox" id="gentle"></label>
  <label>걸을 때 시점 흔들림<input type="checkbox" id="bob" checked></label>
  <button class="primary done">확인</button>
 </dialog>

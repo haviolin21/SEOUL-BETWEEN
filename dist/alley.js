@@ -21,12 +21,16 @@ export function alley(s,t){
     v.slab(.02,side*3.1,side*4.55,-110,360,'#16283a')
     v.slab(.026,side*3.09,side*3.13,-110,360,'#9c754d')
   }
+  if(blue)for(let z=v.z+67;z>=v.z+10;z-=1){
+    v.slab(.05,-4.5,4.5,z-1,z,'#173344')
+    for(let x of [-2.6,2.6])v.slab(.08,x,x+.064,z-1,z,'#83f7ff')
+  }
   for(let j of s.order(6.6,2.85,58)){
     const z=2.85+6.6*j
     for(let side of [-1,1]){
       const k=((j+(side>0?1:7))%8+8)%8
       const x=side*(4.21+(k%3)*.15),r=rand(k*1203+45)
-      const h=blue?15+r()*6:6+r()*5.85
+      const h=blue?8+r()*4:6+r()*5.85
       let col=blue?colors[(k+3)%8]:colors[k]
       // Irregular roof line, deep party walls, lit workroom windows.
       v.poly([[x,0,z],[x,h,z],[side*16,h,z],[side*16,0,z]],'#101623')

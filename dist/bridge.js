@@ -1,3 +1,5 @@
+import {planet2d} from './orbit.js'
+import {CAR,CARS,stops} from './sequence.js'
 import {Viaduct} from './viaduct.js'
 import {reclaim,waterFilm} from './grove.js'
 import {View} from './space.js'
@@ -6,9 +8,9 @@ import {deckMap,sideTexture,frontTexture} from './surfaces.js'
 const L=-3.55,R=2.55,A=-442,B=610
 const steel='#152333',shade='#0d1927',glint='#a48779'
 export const notes=[
-  {at:8,name:'강변의 아침',text:['삐삐에 남은 번호를 수첩에 옮겨 적었다. 공중전화 앞에서 한참을 서 있었다.','처음 10km를 달린 날도 이런 하늘이었다. 다리가 풀릴 때까지 강을 봤다.','첫 수상버스가 떠났다. 물결이 잠잠해진 뒤에도 창문이 지나간 자리에 빛이 남았다.','녹슨 난간에 새 발자국이 있다. 이 다리의 첫 손님은 이제 사람이 아니다.']},
-  {at:81,name:'철교 한가운데',text:['카세트테이프를 뒤집었다. 처음 듣는 노래인데도 후렴을 따라 부를 수 있었다.','전철과 나란히 달린 몇 초. 불 켜진 빈 객차마다 내 모습이 비쳤다.','전철이 소리 없이 지나간다. 어릴 적 이곳에서 들은 쇳소리가 문득 그립다.','선로에 뿌리내린 나무가 철길 양쪽을 잇는다. 해마다 새 둥지가 늘었다.']},
-  {at:167,name:'건너편의 불빛',text:['성내역으로 향하던 첫차가 멀어진다. 주머니에는 어제 산 종이 승차권 한 장.','강 건너 불이 하나씩 꺼진다. 잠들지 못한 사람과 일찍 일어난 사람이 서로를 스쳐 간다.','강 위의 작은 불빛들이 골목처럼 이어져 있다. 돌아갈 길이 하나 더 생겼다.','갈대 사이에서 오래된 표지판을 찾았다. 손으로 이끼를 닦으니 잠실이라는 두 글자가 남았다.']}
+  {at:stops[0],name:'강변의 아침',text:['삐삐에 남은 번호를 수첩에 옮겨 적었다. 공중전화 앞에서 한참을 서 있었다.','처음 10km를 달린 날도 이런 하늘이었다. 다리가 풀릴 때까지 강을 봤다.','첫 수상버스가 떠났다. 물결이 잠잠해진 뒤에도 창문이 지나간 자리에 빛이 남았다.','녹슨 난간에 새 발자국이 있다. 이 다리의 첫 손님은 이제 사람이 아니다.']},
+  {at:stops[1],name:'철교 한가운데',text:['카세트테이프를 뒤집었다. 처음 듣는 노래인데도 후렴을 따라 부를 수 있었다.','전철과 나란히 달린 몇 초. 불 켜진 빈 객차마다 내 모습이 비쳤다.','전철이 소리 없이 지나간다. 어릴 적 이곳에서 들은 쇳소리가 문득 그립다.','선로에 뿌리내린 나무가 철길 양쪽을 잇는다. 해마다 새 둥지가 늘었다.']},
+  {at:stops[2],name:'건너편의 불빛',text:['성내역으로 향하던 첫차가 멀어진다. 주머니에는 어제 산 종이 승차권 한 장.','강 건너 불이 하나씩 꺼진다. 잠들지 못한 사람과 일찍 일어난 사람이 서로를 스쳐 간다.','강 위의 작은 불빛들이 골목처럼 이어져 있다. 돌아갈 길이 하나 더 생겼다.','갈대 사이에서 오래된 표지판을 찾았다. 손으로 이끼를 닦으니 잠실이라는 두 글자가 남았다.']}
 ]
 export class Bridge {
   constructor(context,assets){
@@ -120,10 +122,10 @@ export class Bridge {
     for(let [x,y] of [[5.32,6.78],[3.3,8],[3.26,7.77],[9,6.78]])v.tube([x,y,A],[x,y,B],.027,steel)
   }
   train(head){
-    const v=this.v,car=18.7,x=3.9,base=1.97,top=5.25
+    const v=this.v,car=CAR,x=3.9,base=1.97,top=5.25
     v.panel(3.38,1,1.42,A,B,'#26323e')
     for(let i of [0,1])v.tube([4.46+i*1.55,1.45,A],[4.46+i*1.55,1.45,B],.12,'#504b52')
-    let list=Array.from({length:9},(_,i)=>head+i*car)
+    let list=Array.from({length:CARS},(_,i)=>head+i*car)
     list.sort((a,b)=>Math.abs(v.z-b-car/2)-Math.abs(v.z-a-car/2))
     for(let z of list){
       if(Math.abs(v.z-z)>260)continue
@@ -230,7 +232,7 @@ export class Bridge {
       }
     }
     if(!this.sky.gl){
-      this.sky.render(c,v,t);this.river(t);this.floor();this.train(this.era===3?22:train);this.electric()
+      this.sky.render(c,v,t);if(this.era===3)planet2d(v);this.river(t);this.floor();this.train(this.era===3?22:train);this.electric()
       this.railings();this.lamps()
       if(this.era===3){this.wild(t);waterFilm(v,t,L,R,.59)}
     }

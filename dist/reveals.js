@@ -1,0 +1,131 @@
+import {halo,rand,tau,clamp} from './horizon.js'
+const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x)}
+
+// The crest rolls over the camera. The second frame slowly comes into focus
+// below it, with refracted light from the surface and bubbles passing the lens.
+export function flood(c,w,h,frame,t){
+  const e=Math.sin(Math.PI*t),m=Math.min(w,h),y=h*(1.16-2.65*smooth(t*.98))
+  c.save()
+  c.drawImage(frame,0,0,w,h)
+  c.beginPath()
+  for(let x=-8;x<=w+8;x+=6)c.lineTo(x,y+m*(.045*Math.sin(x*.013+t*7)+.016*Math.sin(x*.032+t*31)+.005*Math.sin(x*.091+t*19)))
+  c.lineTo(w,h);c.lineTo(0,h);c.closePath()
+  c.clip()
+  c.globalAlpha=e
+  c.fillStyle='#032135';c.fillRect(0,0,w,h)
+  c.globalAlpha=e*.56
+  for(let k=0;k<h;k+=4){
+    const u=k/h,drift=.018*Math.sin(k*.036+t*13)+.009*Math.cos(k*.075+t*14)
+    const row=clamp((1-u)*.29+u*.66+.021*Math.cos(t*19+k*.026),0,.995)
+    c.drawImage(frame,(.11+drift)*frame.width,frame.height*row,frame.width*.78,4,0,k,w,4.3)
+  }
+  const depth=c.createLinearGradient(0,0,0,h)
+  depth.addColorStop(0,'#84f7f9');depth.addColorStop(.25,'#066b8b')
+  depth.addColorStop(.74,'#063452');depth.addColorStop(1,'#03162f')
+  c.globalAlpha=Math.pow(e,3);c.fillStyle=depth;c.fillRect(0,0,w,h)
+  c.globalCompositeOperation='screen'
+  let r=rand(1526)
+  for(let i=0;i<87;i++){
+    let a=r(),x=w*(a+.024*Math.sin(t*7+i)),span=r()**3*m*.18+1
+    let end=x+(x-.71*w)*.59
+    let beam=c.createLinearGradient(0,0,0,h*(.36+r()*.63))
+    beam.addColorStop(0,'#bafffe');beam.addColorStop(1,'#17485a00')
+    c.fillStyle=beam;c.globalAlpha=e*(.048+r()*.16)
+    c.beginPath();c.moveTo(x,0);c.lineTo(x+span,0);c.lineTo(end+span*1.6,h);c.lineTo(end,h);c.fill()
+  }
+  halo(c,w*.65,y+18,m*1.59,'#60fff7',e,.12)
+  halo(c,w*.26,y-4,m*1.7,'#d7fffd',e,.061)
+  for(let i=0;i<216;i++){
+    const q=r(),x=w*r()+m*.017*Math.cos(9*t+i),fy=h*((r()-t*(.53+q*1.08)+3)%1)
+    const radius=m*(.002+.043*q**8)
+    c.globalAlpha=e*(.18+r()*.62)
+    c.strokeStyle='#a9fafc';c.lineWidth=Math.max(.45,radius*.048)
+    c.beginPath();c.ellipse(x,fy,radius,radius*(.84+.12*Math.sin(i+t*19)),.32,.11,5.9);c.stroke()
+    c.lineWidth=radius*.13;c.beginPath();c.arc(x,fy,radius*.76,3.55,4.87);c.stroke()
+  }
+  c.restore()
+}
+
+// A burst of incandescent bulbs springs loose from the last turn of the wheel.
+export function carnival(c,w,h,t){
+  const e=Math.sin(Math.PI*t),r=rand(778),m=Math.min(w,h)
+  const x=w*.5,y=h*.48
+  c.save();c.globalCompositeOperation='screen'
+  halo(c,x,y,Math.hypot(w,h)*1.03,'#ff912a',e**4*.97)
+  for(let i=0;i<380;i++){
+    let a=i*2.39996+.9*t,lag=r()*.39,u=clamp((t-lag)/.61,0,1)
+    const d=m*(.066+u*u*(1.05+r()*.86)),sz=m*(.002+.035*r()**4)*(.25+u*3)
+    if(!u)continue
+    const dx=x+d*Math.cos(a),dy=y+d*Math.sin(a)+u*u*m*.23
+    if(dx<-sz||dx>w+sz||dy<-sz||dy>h+sz)continue
+    const color=['#ffb64d','#fff1b9','#ff7250','#ffeac9'][i%4]
+    c.globalAlpha=e*clamp(u*6,0,1);c.lineWidth=sz*.38
+    c.beginPath();c.strokeStyle=color
+    c.moveTo(dx,dy);c.lineTo(x+d*.84*Math.cos(a-.042),y+d*.84*Math.sin(a-.042)+u*u*m*.21);c.stroke()
+    halo(c,dx,dy,sz*3.7,color,.75*e)
+  }
+  halo(c,x,y,Math.hypot(w,h)*1.36,'#fff1b7',e**18*.94)
+  c.restore()
+}
+
+// Curled 3D geometry does the main work. Each printing pass adds ink at its leading edge.
+export function press(c,w,h,t,frame=c.canvas){
+  const e=Math.sin(Math.PI*t),crease=h*(1.15-1.32*smooth((t-.12)/.84))
+  c.save()
+  if(t<.5){
+    const band=Math.max(6,Math.ceil(h/70))
+    for(let y=0;y<h;y+=band){
+      const d=clamp((h-y)/h,0,1),f=e**4*(.18+.82*d)
+      const x=w*f*(.022*Math.sin(y*.21)+.045*Math.sin(y*.036))
+      c.drawImage(frame,0,y*frame.height/h,frame.width,band*frame.height/h,x,y,w,band)
+    }
+  }
+  c.globalCompositeOperation='screen'
+  for(let k=0;k<3;k++){
+    let y=crease+k*h*.043,color=['#fe426d','#36d6fa','#fff1a5'][k]
+    halo(c,w*.5,y,w*1.4,color,.72*e,.051)
+    c.globalAlpha=e;c.fillStyle=color;c.fillRect(0,y,w,2.4)
+  }
+  for(let i=0;i<26;i++){
+    const x=i*w/25,y=crease+h*Math.sin(i*18.31)*.034
+    c.fillStyle=i%2?'#89faff':'#fa4279';c.globalAlpha=e*.43
+    c.fillRect(x,y,1,h*.13);c.fillRect(x,y+8,6,1)
+  }
+  c.restore()
+}
+
+// Ballistic trails in world coordinates, projected with the park camera. Particles
+// spread through a spherical shell, slow in the air and descend under gravity.
+export function fireworks(v,t){
+  const c=v.c
+  c.save();c.globalCompositeOperation='screen';c.lineCap='round'
+  for(const [time,x,y,z,size,color] of [[0,-10,24,50,14,'#ffbd4c'],[1.2,-27,29,57,16,'#ff7953'],[2.03,-7,25,48,12,'#fff3c3'],[3.11,-19,28,53,17,'#ffb159'],[4.3,-11,25,55,14,'#ff8c61']]){
+    const age=(t-time+60)%6
+    if(age>2.65)continue
+    const r=rand(535+time*100)
+    const strength=Math.sqrt(Math.max(0,1-age/2.65))
+    v.glow(x,y,z,size*2.18,color,.49*strength)
+    v.glow(x,y,z,size*.94,'#fff9be',.81*Math.exp(-age*6))
+    const burst=t=>size*(1-Math.exp(-t*1.85))
+    for(let k=0;k<208;k++){
+      let theta=r()*tau,cos=2*r()-1,s=Math.sqrt(1-cos*cos)*(.64+.49*r())
+      let a=s*Math.cos(theta),b=s*Math.sin(theta),spark=r()
+      const at=u=>v.point(x+a*burst(u),y+b*burst(u)-1.59*u*u,z+cos*burst(u))
+      let p=at(age)
+      if(!p||p[0]<-15||p[0]>v.w+15||p[1]<-15||p[1]>v.h+15)continue
+      c.strokeStyle=spark>.77?'#fffce2':color
+      c.lineWidth=Math.max(.92,v.f*.0025*(1.17-age*.23))
+      c.beginPath();c.moveTo(p[0],p[1])
+      for(let j=1;j<4;j++){
+        const q=at(Math.max(0,age-j*(.074+.047*spark)))
+        if(!q)break
+        c.lineTo(q[0],q[1])
+      }
+      c.globalAlpha=strength*(.81+.19*Math.sin(k+age*32))
+      c.stroke()
+      if(k%4===0)halo(c,p[0],p[1],v.f*.023,color,strength*.73)
+      c.fillStyle='#fff9c4';c.fillRect(p[0]-.7,p[1]-.7,1.45,1.45)
+    }
+  }
+  c.restore()
+}

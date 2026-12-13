@@ -1,3 +1,4 @@
+import {CAR,CARS} from './sequence.js'
 import * as T from './vendor/three.module.min.js'
 import {Batch,Stage} from './mesh.js'
 import {canvas,rand,tau} from './horizon.js'
@@ -202,7 +203,7 @@ function segment(s,tag,variant){
 }
 
 function rollingStock(s,source){
-  const b=new Batch(s,s.train),car=18.7
+  const b=new Batch(s,s.train),car=CAR
   let x=3.82,center=5.36
   b.box(center,3.6,9.34,2.94,3.035,18.61,'#747e82',1)
   b.box(center,2,9.34,2.8,.45,18.49,black)
@@ -233,11 +234,11 @@ function rollingStock(s,source){
   b.rod([4,6.21,8.65],[6.7,6.21,8.65],.025,black)
   b.finish()
   const cars=[...s.train.children]
-  for(let i=1;i<9;i++)for(let m of cars){
+  for(let i=1;i<CARS;i++)for(let m of cars){
     const n=m.clone();n.position.z=-i*car;s.train.add(n)
   }
   for(let rear of [false,true]){
-    const z=rear?9*car+.1:0,D=rear?1:-1
+    const z=rear?CARS*car+.1:0,D=rear?1:-1
     b.sign(source.front,center,1.57,z+D*.1,3.16,3.79,2,rear)
     b.box(center,1.79,z+D*.12,2.18,.072,.21,black)
     b.box(center,1.98,z+D*.28,.47,.24,.43,'#3f3c3b')

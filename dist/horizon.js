@@ -1,3 +1,4 @@
+import {satellites} from './orbit.js'
 import * as T from './vendor/three.module.min.js'
 export const years=[2000,2026,2050,2126]
 export const tau=Math.PI*2
@@ -166,6 +167,7 @@ const fragmentShader=`
     vec2 i=floor(p), f=fract(p);f=f*f*(3.-2.*f);
     return mix(mix(noise(i),noise(i+vec2(1,0)),f.x),mix(noise(i+vec2(0,1)),noise(i+vec2(1)),f.x),f.y);
   }
+  ${satellites}
   void main(){
     vec2 d=(vUv*res-vec2(.5*res.x,res.y-level))/focal;
     float a=yaw+atan(d.x), y=d.y*inversesqrt(1.+d.x*d.x);
@@ -194,7 +196,7 @@ const fragmentShader=`
       vec3 sky=mix(twilight,vec3(.008,.02,.059),smoothstep(.0,.64,h));
       col=col*vec3(.147,.152,.204)+sky;
       vec2 m=vec2(sin(a-.072),h-.284);
-      if(cos(a-.072)>0.){
+      if(cos(a-.072)>0. && !(park&&era<.5)){
         col+=vec3(1.,.85,.58)*(.24*exp(-18.*length(m))+1.-smoothstep(.017,.018,length(m)));
       }
       float star=step(.99923,noise(floor(vec2(a,h)*570.)));
@@ -206,6 +208,14 @@ const fragmentShader=`
       float distanceHaze=(1.-smoothstep(.012,.136,abs(sin(a))))*(1.-smoothstep(.012,.103,abs(y)));
       col=mix(col,haze,distanceHaze*.92);
     }
+    if(era>2.5 && district<.5){
+      if(y>=0.)col=orbit(col,a,y);
+      else{
+        float wobble=wave(vec2(a*77.,y*242.+elapsed*1.7))-.5;
+        col=mix(col,orbit(col,a+wobble*.013,-y+.037*wobble),.43+.18*wobble);
+      }
+    }
+
     gl_FragColor=vec4(col+(noise(gl_FragCoord.xy)-.5)*.012,1.);
   }`
 export class Atmosphere{
