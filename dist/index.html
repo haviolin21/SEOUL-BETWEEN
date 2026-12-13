@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#102238">
+<title>SEOUL, BETWEEN · 첫차가 지나가면</title>
+<meta name="description" content="새벽 5시 17분, 잠실철교에서 시작되는 네 개의 서울. 첫차가 지나갈 때 달라지는 한강을 걸어 보세요.">
+<link rel="icon" href="mark.svg"><link rel="preload" as="font" type="font/woff2" href="assets/title.woff2" crossorigin>
+<link rel="stylesheet" href="main.css">
+</head>
+<body>
+<svg id="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<symbol id="audio" viewBox="0 0 24 24"><path d="M2 10v4m4-8v12m4-15v18m4-14v10m4-12v14m4-10v6"/></symbol>
+<symbol id="off" viewBox="0 0 24 24"><path d="M3 10v4m4-7v10m4-14v5m0 5v8m4-14v5m0 5v1m4-13v10M2 2l20 20"/></symbol>
+<symbol id="full" viewBox="0 0 24 24"><path d="M3 9V4a1 1 0 0 1 1-1h5m6 0h5a1 1 0 0 1 1 1v5m0 6v5a1 1 0 0 1-1 1h-5m-6 0H4a1 1 0 0 1-1-1v-5"/></symbol>
+<symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M8.9 9a3.1 3.1 0 1 1 5 2.5Q12 12.7 12 14m0 2.9v.1"/></symbol>
+<symbol id="cam" viewBox="0 0 24 24"><path d="M4 6h4l2-3h4l2 3h4q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V8q0-2 2-2Z"/><circle cx="12" cy="13" r="4"/></symbol>
+<symbol id="sun" viewBox="0 0 24 24"><path d="M2 17h20M5 21h14M6 17a6 6 0 0 1 12 0M2 10l2 1m16 0 2-1M7 7 6 5m12 0-1 2m-5-1V3"/></symbol>
+<symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></symbol>
+<symbol id="foot" viewBox="0 0 24 24"><path d="M5 15c-2-8 4-11 5-5 .4 2-.4 4-.6 5Zm.6 3h3.6c.6 5-4 5-3.6 0ZM19 10c2-8-4-11-5-5-.4 2 .4 4 .6 5Zm-.6 3h-3.6c-.6 5 4 5 3.6 0Z"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+<symbol id="home" viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v10H3Z"/><path d="M9 20v-7h6v7"/></symbol>
+</svg>
+<canvas id="world" aria-label="잠실철교 위에서 바라보는 한강과 서울의 풍경"></canvas>
+<div id="shade"></div><div id="veil"></div>
+<header>
+ <div class="brand"><img src="mark.svg" alt=""><span>SEOUL, BETWEEN</span></div>
+ <div class="tools">
+  <button id="homeBtn" class="icon ingame" title="첫 화면으로" aria-label="첫 화면으로"><svg><use href="#home"/></svg></button>
+  <button id="snap" class="icon ingame" title="사진 찍기 (P)" aria-label="사진 찍기"><svg><use href="#cam"/></svg></button>
+  <button id="sound" class="icon" title="소리 끄기 (M)" aria-label="소리 끄기"><svg><use href="#audio"/></svg></button>
+  <button id="how" class="icon" title="조작법과 설정 (H)" aria-label="조작법과 설정"><svg><use href="#help"/></svg></button>
+  <button id="expand" class="icon" title="전체 화면 (F)" aria-label="전체 화면"><svg><use href="#full"/></svg></button>
+ </div>
+</header>
+<main id="cover">
+ <div class="chapter">CHAPTER 01 <i></i> <b>잠실철교</b></div>
+ <h1>첫차가 지나가면</h1>
+ <div class="actions"><button class="primary" id="begin"><span class="triangle"></span>산책 시작</button>
+ <button id="tour"><svg><use href="#foot"/></svg>자동 산책</button></div>
+</main>
+<div id="eraCue" aria-live="polite"></div>
+<div id="notice" role="status"></div>
+<div class="ingame" id="playtools">
+ <button id="walk"><svg><use href="#foot"/></svg><span>자동 산책</span></button>
+ <button id="rush">달리기</button>
+</div>
+<div id="touchpad" class="ingame"><div></div></div>
+<button id="read" hidden>기록 읽기 <kbd>E</kbd></button>
+<footer>
+ <div class="where"><span><svg><use href="#pin"/></svg>서울, 한강</span><i></i><span><svg><use href="#sun"/></svg>05:17</span><span class="ingame" id="distance"></span></div>
+ <nav aria-label="시대 선택" id="years">
+  <button data-era="0">2000</button><i></i><button data-era="1" aria-pressed="true">2026</button><i></i><button data-era="2">2050</button><i></i><button data-era="3">2126</button>
+ </nav>
+</footer>
+<div id="loading">한강의 새벽을 준비하고 있습니다</div>
+<dialog id="helpBox">
+ <button class="icon close" aria-label="닫기"><svg><use href="#close"/></svg></button>
+ <small>SEOUL, BETWEEN</small>
+ <h2>산책 안내</h2>
+ <p>첫차가 지나가면 다른 해의 서울이 펼쳐집니다. 아래 연도를 눌러 언제든 시간을 바꿀 수 있어요.</p>
+ <dl>
+ <div><dt>걷기 · 달리기</dt><dd>W A S D · Shift</dd></div>
+ <div><dt>둘러보기</dt><dd>화면 드래그</dd></div>
+ <div><dt>시간 이동 · 자동 산책</dt><dd>T · Space</dd></div>
+ <div><dt>금빛 표식에서 기록 읽기</dt><dd>E</dd></div>
+ <div><dt>사진 찍기 · 소리</dt><dd>P · M</dd></div>
+ <div><dt>시선 정면으로 · 처음부터</dt><dd>C · R</dd></div>
+ </dl>
+ <p class="mobileHelp">왼쪽 원을 밀어 걷고, 화면을 끌어 주변을 둘러보세요. 금빛 표식 가까이에서 기록을 열 수 있어요.</p>
+ <label>그래픽 품질<select id="quality"><option value="auto">자동</option><option value="high">높음</option><option value="low">절전</option></select></label>
+ <label>걸을 때 시점 흔들림<input type="checkbox" id="bob" checked></label>
+ <button class="primary done">확인</button>
+</dialog>
+<dialog id="memory"><small></small><h2></h2><p></p><button class="primary done">산책 계속하기</button></dialog>
+<dialog id="photo"><small>SEOUL, BETWEEN</small><h2>산책 사진</h2><img alt="촬영한 잠실철교 풍경"><div class="actions"><a download class="primary">사진 저장</a><button class="done">계속 걷기</button></div></dialog>
+<script type="module" src="main.js"></script>
+</body>
+</html>
