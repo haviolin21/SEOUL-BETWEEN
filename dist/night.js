@@ -370,6 +370,7 @@ export class Night {
   }
   render(p,t,active,elapsed){
     const v=this.v,c=v.c
+    v.economy=p.economy
     const pitch=this.id===3&&this.era===2?Math.max(0,p.tilt-.15)
       :this.id===1&&this.era===3?Math.max(0,p.tilt-.19):0
     v.aim(p.x,p.y,p.z,p.yaw,p.tilt-pitch,p.w,p.h,pitch)

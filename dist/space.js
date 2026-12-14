@@ -105,7 +105,21 @@ export class View {
   }
   tex(img,a,b,d,nu=1,nv=1){
     let pt=(u,v)=>this.vertex(a[0]+(b[0]-a[0])*u+(d[0]-a[0])*v,a[1]+(b[1]-a[1])*u+(d[1]-a[1])*v,a[2]+(b[2]-a[2])*u+(d[2]-a[2])*v,u*img.width,v*img.height)
-    if(!this.clip([pt(0,0),pt(1,0),pt(1,1),pt(0,1)]).length)return
+    const face=this.clip([pt(0,0),pt(1,0),pt(1,1),pt(0,1)])
+    if(!face.length)return
+    // On a software canvas a storefront can require hundreds of clipped
+    // triangles. Distant or nearly parallel walls need very few subdivisions.
+    if(this.economy&&(nu>1||nv>1)){
+      const depth=face.map(p=>p[2])
+      const ratio=Math.max(...depth)/Math.min(...depth)
+      if(ratio<1.01)nu=nv=1
+      else if(ratio<1.38){nu=Math.min(3,nu);nv=Math.min(2,nv)}
+      else if(ratio<3){nu=Math.min(9,nu);nv=Math.min(3,nv)}
+    }
+    if(nu===1&&nv===1){
+      for(let k=2;k<face.length;k++)this.tri(img,face[0],face[k-1],face[k])
+      return
+    }
     for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){
       let u=i/nu,v=j/nv,U=(i+1)/nu,V=(j+1)/nv
       let verts=this.clip([pt(u,v),pt(U,v),pt(U,V),pt(u,V)])

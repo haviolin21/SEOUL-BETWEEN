@@ -74,9 +74,11 @@ export function shot(id,t,aspect,reduced,pace=OPENING){
       // The submerged camera takes over when the crest covers the frame.
       const turn=after?0:ease(cut*.46,cut*.86,t)
       const bearing=mix(start.yaw,.57,u)
+      // Stay with the headlights until the coach begins its ascent.
+      const age=reduced?6:revealAge(1,t,pace)
       return {x:.80*u-.28*turn,y:1.62-.06*u-.23*v,z:3.4*u,
-        yaw:after?.48+.55*v:mix(bearing,portrait?.037:.105,turn),
-        tilt:after?.1+.78*ease(.13,.96,v):.062+.017*pan-.157*turn}
+        yaw:after?.49+.54*ease(3.7,9.3,age):mix(bearing,portrait?.037:.105,turn),
+        tilt:after?.11+.77*ease(4.7,9.65,age):.062+.017*pan-.157*turn}
     }
     case 2:
       return {x:-1.34*u,y:1.62+6.3*v,z:6.8*u,yaw:mix(start.yaw,-.33,pan)+.84*Math.sin(Math.PI*ease(.015,.79,t/cut))**2-.045*v,

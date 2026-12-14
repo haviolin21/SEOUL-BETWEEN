@@ -51,6 +51,10 @@ test('The submerged coach approaches, rises and stays in frame in portrait and l
       const {x,z,lift}=submerged(v.z,revealAge(1,t,pace))
       const points=[0,2.7,5.4,8.1,10.8].map(dz=>v.point(x,lift+1.4,z+dz))
       assert.ok(points.some(q=>visible(v,q)),[w,h,t].join(', '))
+      if(revealAge(1,t,pace)<8.5){
+        const [cx,cy]=points[0]
+        assert.ok(cx>.22*w&&cx<.78*w&&cy>.26*h&&cy<.74*h,'The front must stay in the middle of the shot')
+      }
     }
   }
 })

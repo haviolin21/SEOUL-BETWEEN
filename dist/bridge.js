@@ -226,6 +226,7 @@ export class Bridge {
   wild(t,night=false){reclaim(this.v,t,night)}
   render(p,t,train,active){
     const v=this.v,c=v.c
+    v.economy=p.economy
     v.aim(p.x,p.y,p.z,p.yaw,p.tilt,p.w,p.h)
     const still=this.sky.still=this.era===1?stillness(p.omen||0):0
     if(this.sky.gl){

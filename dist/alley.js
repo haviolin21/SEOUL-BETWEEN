@@ -23,15 +23,23 @@ export function alley(s,t){
     v.slab(.02,side*3.1,side*4.55,-110,end,'#16283a')
     v.slab(.026,side*3.09,side*3.13,-110,end,'#9c754d')
   }
-  if(v.fold)for(let z=v.z+86;z>=v.z+8;z--){
+  if(v.fold)for(let z=Math.floor(v.z)+86;z>=v.z+8;z--){
     const height=.052,depth=Math.max(0,z-v.z-10-v.turnDistance)
     if(depth<=0)continue
-    const idx=Math.floor(z),lit=idx%8<4
+    const idx=Math.floor(z)
     v.slab(height,-4.5,4.5,z-1.035,z,'#172c3d')
     if(depth>1){
-      const pic=s.ground
-      v.tex(pic,[-3.1,.058,z],[3.1,.058,z],[-3.1,.058,z-1],1,1)
-      v.slab(.063,-3.1,3.1,z-1,z,lit?'#1f54674c':'#18233844')
+      // Sample contiguous metre-wide strips of a single tiled road. Patterns
+      // stay on the asphalt as the camera advances and the bend travels.
+      const row=(8-idx%8)%8
+      const pic=s.map('bend'+row,()=>{
+        const tile=document.createElement('canvas');tile.width=512;tile.height=64
+        const c=tile.getContext('2d')
+        c.drawImage(s.assets.road,0,row*s.assets.road.height/8,s.assets.road.width,s.assets.road.height/8,0,0,512,64)
+        c.fillStyle='#0d2438b9';c.fillRect(0,0,512,64)
+        return tile
+      })
+      v.tex(pic,[-3.1,.058,z],[3.1,.058,z],[-3.1,.058,z-1])
     }
     if(idx%4===0)v.slab(.079,-.041,.041,z-.92,z,'#ffd198')
     for(let side of [-1,1]){
