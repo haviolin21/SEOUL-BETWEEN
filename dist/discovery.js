@@ -82,10 +82,10 @@ export function sweep(v,p){
     const a=v.point(4.55,2.85,z+3+j*1.1),b=v.point(x+j*.86,.04,z)
     if(!a||!b)continue
     const r=v.f/Math.max(1.5,b[2])
-    const g=c.createLinearGradient(a[0],a[1],b[0],b[1])
-    g.addColorStop(0,'#adfcff00');g.addColorStop(.35,'#99fbff18');g.addColorStop(1,'#beffff42')
-    c.fillStyle=g;c.globalAlpha=energy
-    c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0]+r,b[1]);c.lineTo(b[0]-r,b[1]);c.fill()
+    for(let i=1;i<8;i++){
+      const u=i*.125
+      halo(c,a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,r*(.45+.87*u),'#73e5ee',.052*energy*u)
+    }
     halo(c,b[0],b[1],r*1.72,'#79ffff',energy*.54,.19)
     halo(c,b[0],b[1],r*.87,'#cbfffb',energy*.42,.09)
   }

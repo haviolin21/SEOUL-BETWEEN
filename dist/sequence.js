@@ -81,8 +81,8 @@ export function shot(id,t,aspect,reduced,pace=OPENING){
         tilt:after?.11+.77*ease(4.7,9.65,age):.062+.017*pan-.157*turn}
     }
     case 2:
-      return {x:-1.34*u,y:1.62+6.3*v,z:6.8*u,yaw:mix(start.yaw,-.33,pan)+.84*Math.sin(Math.PI*ease(.015,.79,t/cut))**2-.045*v,
-        tilt:.084+.153*pan-.055*v}
+      return {x:-1.34*u,y:1.62+6.3*v,z:6.8*u,yaw:mix(start.yaw,-.33,pan)+.84*Math.sin(Math.PI*ease(.015,.79,t/cut))**2+.225*ease(cut,cut+crossing,t),
+        tilt:.084+.153*pan+.114*ease(cut,cut+crossing,t)-.125*v}
     case 3:{
       const down=ease(.06*cut,.44*cut,t),up=ease(.90*cut,cut+.45*crossing,t)
       return {x:-.34*pan,y:1.62-.94*down+.97*up,z:0,yaw:mix(start.yaw,0,pan),

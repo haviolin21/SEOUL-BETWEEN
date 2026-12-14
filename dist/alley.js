@@ -37,7 +37,18 @@ export function alley(s,t){
         const tile=document.createElement('canvas');tile.width=512;tile.height=64
         const c=tile.getContext('2d')
         c.drawImage(s.assets.road,0,row*s.assets.road.height/8,s.assets.road.width,s.assets.road.height/8,0,0,512,64)
-        c.fillStyle='#0d2438b9';c.fillRect(0,0,512,64)
+        c.fillStyle='#0d24388a';c.fillRect(0,0,512,64)
+        const r=rand(76541+row)
+        c.globalCompositeOperation='screen'
+        for(let side of [-1,1]){
+          for(let j=0;j<460;j++){
+            const width=r()**4
+            c.fillStyle=side<0?'#ff6b3d':'#48c9ff'
+            c.globalAlpha=.04+.32*width
+            const x=256+side*(134+(r()+r()-1)*99)
+            c.fillRect(x,r()*64,.45+width,.75+4.6*width)
+          }
+        }
         return tile
       })
       v.tex(pic,[-3.1,.058,z],[3.1,.058,z],[-3.1,.058,z-1])
@@ -66,12 +77,12 @@ export function alley(s,t){
     for(let side of [-1,1]){
       const k=shop(j,side)
       const x=side*(4.21+(k%3)*.15),r=rand(k*1203+45+Math.floor(j/8)*713)
-      const h=blue?8+r()*4:6+r()*5.85
+      const h=blue?6.95+r()*4:6+r()*5.85
       let col=colors[k]
       // Irregular roof line, deep party walls, lit workroom windows.
       v.poly([[x,0,z],[x,h,z],[side*16,h,z],[side*16,0,z]],'#101623')
       v.panel(x,3.56,h,z,z+6.61,k%2?'#192a39':'#1f2636')
-      if(Math.abs(z-v.z)<36){
+      if(Math.abs(z-v.z)<36||blue&&z>v.z&&z<v.z+70){
         const texture=s.map('stucco',()=>{
           const wall=document.createElement('canvas');wall.width=wall.height=256
           const c=wall.getContext('2d')
@@ -86,7 +97,7 @@ export function alley(s,t){
         for(let u=z+.21;u<z+6;u+=1.49){
           v.panel(x,y,y+1.58,u,u+1.34,'#0b1424')
           let lit=on&&r()>.61
-          v.panel(x,y+.12,y+1.48,u+.11,u+1.23,lit?(blue?'#51a9b6':r()>.5?'#b17455':'#e4a46a'):'#1e3649')
+          v.panel(x,y+.12,y+1.48,u+.11,u+1.23,lit?(blue?(k%3===0?'#da8f53':'#52a2b8'):r()>.5?'#b17455':'#e4a46a'):'#1e3649')
           v.tube([x,y+.13,u+.68],[x,y+1.49,u+.68],.056,'#0c1722')
           v.tube([x,y+1.07,u+.1],[x,y+1.07,u+1.21],.044,'#0d1722')
           if(lit){

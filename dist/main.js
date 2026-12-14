@@ -1,4 +1,5 @@
 import {approach,brake,bridgeEye,bridgeAim,returnToPath,bridgeShot,tidePace,retime,tideState,fall,seconds as tideSeconds} from './tide.js'
+import {crossings,backdrops,nightAim} from './nightsight.js'
 import {Discovery} from './discovery.js'
 import {cueProgress,rideRate} from './precursors.js'
 import {distanceLabel,guidedSpeed,stepAlong,walkingView,wheelAhead} from './route.js'
@@ -25,7 +26,7 @@ const sound=new Soundscape(),keys=new Set()
 let active=false,auto=false,run=false,first=true,year=1,bridge,time=0,train=20,step=0,count=0
 let travel=null,prev=0,drag=null,pad=null,jx=0,jy=0,direction=1,nextNote=null,elapsed=0
 let film=null,lens,origin=20,arrival=0
-let pace=OPENING,railSpeed=0,course=null
+let pace=OPENING,railSpeed=0,course=null,following=false
 const discovery=new Discovery()
 let idle=0
 function newWalk(){
@@ -49,7 +50,7 @@ function refreshTempo(){
   $('autoNext').checked=next
   $('film').querySelector('small').textContent=next?tour+'초':'한 장면씩'
   $('walkHint').textContent=walk
-    ?'2026년에서 산책을 시작하면 '+walk+'초 뒤에 시간 이동이 시작됩니다. 잠실철교에서는 시간이 바뀌는 동안에도 걸을 수 있어요.'
+    ?'2026년에서 산책을 시작하면 '+walk+'초 뒤에 시간 이동이 시작됩니다. 시간이 바뀌는 동안에도 계속 걸을 수 있어요.'
     :'산책 중에는 연도가 저절로 바뀌지 않습니다. 화면 하단에서 원하는 연도를 고르세요.'
   const {opening,following}=tours[tour]
   $('tourHint').textContent='첫 장소는 '+opening.length+'초, 이후는 각 '+following.length+'초입니다. '+
@@ -114,6 +115,7 @@ function render(markers){
 }
 function setupPlace(index=fromHash()){
   chapter=index
+  bridge.preload(chapter)
   const place=info()
   document.title='SEOUL, BETWEEN · '+place.title
   world.setAttribute('aria-label',place.place+'의 산책로')
@@ -122,7 +124,7 @@ function setupPlace(index=fromHash()){
   $('choose').querySelector('b').textContent=place.place
   $('area').textContent='서울, '+place.area
   $('clock').textContent=place.clock
-  $('guide').textContent=chapter?place.guide+' 아래 연도를 눌러 언제든 시간을 바꿀 수 있어요.':
+  $('guide').textContent=chapter?place.guide+' ‘직접 걷기’를 누르고 '+years[destinations[chapter]]+'년을 선택하면 바로 볼 수 있어요.':
     '잠실철교에서 ‘직접 걷기’를 누른 뒤 2126년을 고르면 바로 시작합니다. 앞으로 걸으면 시선이 한강을 향했다가 산책로로 돌아옵니다. 화면을 끌면 직접 둘러볼 수 있어요.'
   $('nextPlace').textContent='다음 장소 · '+places[(chapter+1)%places.length].place
   for(let [i,button] of [...$('locations').children].entries()){
@@ -157,6 +159,7 @@ function yearNow(i,carry=false){
   if(chapter&&bridge.structure){bridge.structure.dispose();bridge.structure=null}
   if(bridge.era!==i)bridge.setYear(i,carry?train:null)
   if(chapter&&(night.id!==chapter||night.era!==i))night.set(chapter,i)
+  following=false
   if(!carry)course=null
   year=i;arrival=time;arrivalZ=p.z
   discovery.reset(p.z);idle=0
@@ -197,9 +200,15 @@ function jump(i,manual=true){
   const gentle=$('gentle').checked
   const featured=active&&year===1&&i===destinations[chapter]&&!gentle
   const tide=featured&&chapter===0
-  const duration=gentle?.82:tide?(film?pace.crossing:tideSeconds):manual?1.75:pace.crossing
+  const nightPass=featured&&!tide
+  const duration=gentle?.82:tide?(film?pace.crossing:tideSeconds):nightPass&&!film?crossings[chapter]:manual?1.75:pace.crossing
+  if(chapter){
+    following=nightPass&&!film&&!looked
+    if(following)course=0
+    else course=null
+  }
   const wait=featured&&manual&&!tide?1.4*(1-p.omen):0
-  travel={to:i,age:0,changed:false,manual,gentle,duration,wait,omen:featured?1:0}
+  travel={to:i,nightPass,age:0,changed:false,manual,gentle,duration,wait,omen:featured?1:0}
   if(tide){
     first=false
     if(!film&&!auto&&!looked)course=0
@@ -247,7 +256,11 @@ function shifting(dt){
   if(travel.gentle)$('veil').style.opacity=String(Math.sin(Math.PI*v)**2)
   if(!travel.tide&&v>=.5&&!travel.changed){
     travel.changed=true
+    const keepAim=following
     yearNow(travel.to)
+    if(travel.nightPass&&keepAim&&!looked){
+      following=true;course=0
+    }
     if(!film&&(chapter===3&&year!==2||chapter===1&&year!==3))p.tilt=clamp(p.tilt,-.42,.34)
     if(film)pose()
     else if(!active)frameCover()
@@ -380,18 +393,22 @@ function leaveFilm(keep=false){
   if(!keep)clearPassage()
 }
 function explore(){
-  const keep=!!travel?.tide
+  const keep=!!(travel?.tide||travel?.nightPass)
   if(travel&&!keep)yearNow(travel.to)
   else if(chapter===1||chapter===2)arrival=time-p.since
   leaveFilm(keep);release();newWalk();first=!keep&&year===1;looked=true
-  if(keep)travel.duration=tideSeconds
+  if(travel?.tide)travel.duration=tideSeconds
+  if(chapter&&!$('gentle').checked&&(travel?.nightPass||year===destinations[chapter])){
+    looked=false;course=0;following=true;arrivalZ=p.z
+    if(travel)travel.duration=crossings[chapter]
+  }
   // Taking over during the shot should not strand the view on the water.
   if(!chapter&&!$('gentle').checked){
     looked=false
     if(keep||year===3){course=0;arrivalZ=p.z}
   }
   p.y=1.62;p.tilt=clamp(p.tilt,-.32,chapter===3&&year===2?1.45:chapter===1&&year===3?.88:.54)
-  if(chapter===1&&year!==3)p.yaw=.19
+  if(chapter===1&&year!==3&&!keep)p.yaw=.19
   scheduleWalk(first?settings.walk:0)
   walk(false);prev=performance.now()
   notify(coarse?'왼쪽 원으로 걷고 화면을 끌어 둘러보세요.':'W A S D 로 걷고 화면을 끌어 둘러보세요.',2300)
@@ -568,7 +585,17 @@ action('how',()=>show('helpBox'));action('expand',fullscreen);action('sound',aud
 action('read',read);action('recap',read);action('snap',photograph)
 $('quality').onchange=layout
 $('gentle').onchange=()=>{
-  if(chapter||!active)return
+  if(!active)return
+  if(chapter){
+    if($('gentle').checked){
+      following=false;course=null
+      if(travel?.nightPass){
+        travel.nightPass=false;travel.gentle=true
+        travel.wait=0;travel.duration=.82
+      }
+    }
+    return
+  }
   // A change of motion preference must not restart the camera or interrupt
   // an active walk. Settle the wave behind the open settings dialog.
   const settle=$('gentle').checked&&travel?.tide
@@ -660,7 +687,10 @@ function animate(dt){
   const guided=!p.tide&&auto&&direction===1&&!looked&&year===destinations[chapter]&&!$('gentle').checked
   const speed=guidedSpeed(age,run||down('ShiftLeft','ShiftRight'),guided)
   const oldX=p.x,oldZ=p.z
-  if(looked||auto||Math.abs(s)>.12||f<0||$('gentle').checked)course=null
+  if(looked||Math.abs(s)>.12||f<0||$('gentle').checked||auto&&direction<0){
+    following=false;course=null
+  }
+  if(auto&&!following)course=null
   const viewYaw=p.yaw
   if(course!==null)p.yaw=course
   stepAlong(p,dt,f,s,speed,auto?direction:0)
@@ -677,7 +707,16 @@ function animate(dt){
       p.yaw+=(aim.yaw-p.yaw)*k
       p.tilt+=(aim.tilt-p.tilt)*k
     }
-  }else if(course!==null&&year===3&&!drag){
+  }else if(following&&!drag){
+    const clock=travel&&!travel.changed?(travel.age-.5)*travel.duration-travel.wait:age
+    const aim=nightAim(chapter,p,clock,arrivalZ,night.immersionZ??p.z)
+    const k=1-Math.exp(-dt*(chapter===1?3.7:2.6))
+    p.yaw+=(aim.yaw-p.yaw)*k
+    p.tilt+=(aim.tilt-p.tilt)*k
+    if(aim.finished&&Math.abs(p.yaw)<.008&&Math.abs(p.tilt-.025)<.009){
+      p.yaw=0;course=null;following=false
+    }
+  }else if(!chapter&&course!==null&&year===3&&!drag){
     const aim=returnToPath(course,Math.max(0,p.z-arrivalZ),p.w/p.h)
     const k=1-Math.exp(-dt*3.6)
     p.yaw+=(aim.yaw-p.yaw)*k
@@ -688,7 +727,7 @@ function animate(dt){
   }else if(auto){
     if(!looked&&(elapsed>=pace.cut||p.omen>0||guided)){
       let a=direction<0?-Math.PI+.23:chapter?.063-.14*Math.sin(elapsed*.31):-.24-.19*Math.sin(elapsed*.184)
-      const look=guided&&age<14
+      const look=guided&&!chapter&&age<14
       const focus=look?walkingView(chapter,p,age,arrivalZ):null
       if(focus)a=focus.yaw
       // Automatic walk can frame the cue. Dragging or walking directly
@@ -760,10 +799,10 @@ function tick(now){
   time+=film?delta:dt
   const previous=travel
   if(film){if(playShot(delta))return}
-  else if(active&&(!travel||travel.tide||travel.wait>0))animate(dt)
+  else if(active&&(!travel||travel.tide||travel.nightPass||travel.wait>0))animate(dt)
   shifting(previous===travel?delta:0)
   const remaining=updatePrelude(film?delta:dt)
-  sound.tick(chapter?500:train-p.z,year,p.yaw,active&&(!travel||travel.tide||travel.wait>0),chapter,travel?.age??0,p,remaining)
+  sound.tick(chapter?500:train-p.z,year,p.yaw,active&&(!travel||travel.tide||travel.nightPass||travel.wait>0),chapter,travel?.age??0,p,remaining)
   drawScene()
   frames++
   if(active&&$('quality').value==='auto'&&frames>2&&limit>.78){
@@ -780,6 +819,16 @@ async function init(){
     ...['daybreak','carriage','cabins','windows','coach','fair','belts','clouds'].map(file=>load(file).catch(()=>null))
   ])
   bridge=new Bridge(c,{sky,road,concrete,daybreak,carriage,cabins,windows,coach,fair,belts,clouds})
+  // Only the selected location needs a panorama. Never block entry or
+  // navigation on an optional download.
+  const pending=new Set()
+  function preload(id){
+    if(!id||pending.has(id))return
+    const [file]=backdrops[id]
+    pending.add(id)
+    load(file).then(img=>{bridge.assets[file]=img;frames=0}).catch(()=>pending.delete(id))
+  }
+  bridge.preload=preload
   lens=new Passage(bridge.sky)
   night=new Night(bridge)
   setupPlace();layout()

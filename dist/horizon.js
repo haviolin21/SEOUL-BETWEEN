@@ -165,7 +165,9 @@ export function horizon(era,asset,daybreak){
 }
 // Screen-space rays hit a cylindrical sky and reflect off a moving river surface.
 const fragmentShader=`
-  uniform sampler2D picture, shore;
+  uniform sampler2D picture, shore, nightField;
+  uniform vec2 fieldInfo;
+  uniform sampler2D sparkMap;
   uniform float haveBank;
   uniform float yaw, focal, level, elapsed, district, era, still;
   uniform vec4 body, eclipse;
@@ -232,6 +234,14 @@ const fragmentShader=`
       if(district<1.5&&era>2.5){
         float caustic=wave(vec2(a*9.,4.*h+elapsed*.24));
         col=mix(vec3(.03,.105,.158),vec3(.084,.39,.424),smoothstep(.01,.74,h)*(.38+.62*caustic));
+      }
+      if(fieldInfo.x>0. && y>=0.){
+        vec2 ray=vec2(s-fieldInfo.y/6.2831853,h/fieldInfo.x);
+        col=texture2D(nightField,ray).rgb;
+      }
+      if(park && era<.5){
+        vec4 ink=texture2D(sparkMap,vUv);
+        col+=(1.-col)*ink.rgb*ink.a;
       }
     }else{
       vec3 haze=era>2.5?vec3(.63,.8,.82):vec3(.87,.76,.68);
@@ -322,6 +332,9 @@ export class Atmosphere{
         tex.needsUpdate=true
         return tex
       }
+      u.nightField={value:null}
+      u.sparkMap={value:null}
+      u.fieldInfo={value:new T.Vector2()}
       u.zenith={value:imageMap(this.zenith,true)}
       u.vapor={value:imageMap(clouds,false)}
       u.winds={value:imageMap(belts,true)}
@@ -341,6 +354,24 @@ export class Atmosphere{
       g.debug.onShaderError=()=>{this.gl=null}
       target.addEventListener('webglcontextlost',()=>this.gl=null)
     }catch{this.gl=null}
+  }
+  useField(image,height,drift,layer){
+    const {nightField,fieldInfo,sparkMap}=this.uniforms
+    if(layer!== (sparkMap.value?.image??null)){
+      sparkMap.value?.dispose()
+      sparkMap.value=layer?new T.CanvasTexture(layer):null
+      if(layer){
+        sparkMap.value.generateMipmaps=false
+        sparkMap.value.minFilter=T.LinearFilter
+      }
+    }
+    if(layer)sparkMap.value.needsUpdate=true
+    if(image&&image!==nightField.value?.image){
+      nightField.value?.dispose()
+      const tex=nightField.value=new T.Texture(image)
+      tex.wrapS=T.RepeatWrapping;tex.needsUpdate=true
+    }
+    fieldInfo.value.set(image?height:0,drift)
   }
   setBank(bank){
     this.bank=bank

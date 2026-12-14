@@ -30,14 +30,15 @@ export function flood(c,w,h,frame,t){
   c.globalAlpha=Math.pow(e,3);c.fillStyle=depth;c.fillRect(0,0,w,h)
   c.globalCompositeOperation='screen'
   let r=rand(1526)
-  for(let i=0;i<87;i++){
-    let a=r(),x=w*(a+.024*Math.sin(t*7+i)),span=r()**3*m*.18+1
-    let end=x+(x-.71*w)*.59
-    let beam=c.createLinearGradient(0,0,0,h*(.36+r()*.63))
-    beam.addColorStop(0,'#bafffe');beam.addColorStop(1,'#17485a00')
-    c.fillStyle=beam;c.globalAlpha=e*(.048+r()*.16)
-    c.beginPath();c.moveTo(x,0);c.lineTo(x+span,0);c.lineTo(end+span*1.6,h);c.lineTo(end,h);c.fill()
+  c.save()
+  c.translate(w*.62,-.16*h)
+  for(let i=0;i<27;i++){
+    const theta=(r()-.58)*1.56+.046*Math.sin(4*t+i)
+    c.save();c.rotate(theta)
+    halo(c,0,.16*h,m*(.021+r()*.12),'#78efef',e*(.06+.135*r()),6.8)
+    c.restore()
   }
+  c.restore()
   halo(c,w*.65,y+18,m*1.59,'#60fff7',e,.12)
   halo(c,w*.26,y-4,m*1.7,'#d7fffd',e,.061)
   for(let i=0;i<216;i++){
@@ -93,7 +94,13 @@ export function press(c,w,h,t){
 
 // Ballistic trails in world coordinates, projected with the park camera. Particles
 // spread through a spherical shell, slow in the air and descend under gravity.
-const bursts=[[0,-10,24,50,14,'#ffbd4c'],[1.2,-27,29,57,16,'#ff7953'],[2.03,-7,25,48,12,'#fff3c3'],[3.11,-19,28,53,17,'#ffb159'],[4.3,-11,25,55,14,'#ff8c61']]
+// Core, high peony, reflected fan and the long falling willow. Times match
+// the report track. Positions stay between the wheel and the carousel.
+const bursts=[
+  [0,-2,28,54,16,'#ffb554'],[1.2,11,32,64,14,'#ff6046'],
+  [2.03,-8,35,61,13,'#89f1df'],[3.11,3,29,57,18,'#ffcc78'],
+  [4.3,-3,27,66,12,'#f78c6e']
+]
 export function firelight(t){
   let light=0
   for(const [time] of bursts){
@@ -106,9 +113,13 @@ export function firelight(t){
 // project from there for the entire burst, including its reflected bloom.
 export function launchSite(v,x,y,z,size,walking){
   if(!walking)return {x,y,z:z+65*Math.max(0,Math.ceil((v.z-39)/65)),size}
-  const depth=51+(z-48)*1.4
+  const depth=53+(z-48)*1.17
   const spread=Math.min(1,v.w/v.f*.83)
-  return {x:x*.61*spread,y:Math.min(y*.84,depth*.331+1.2),z:v.z+depth,size:size*(.52+.15*spread)}
+  const height=Math.min(y,depth*.51+1.2)
+  // Fit a shell to the unassisted lens, too (reduced motion / a manual pan).
+  const upper=Math.max(.17,Math.min(.84,(v.cy-.032*v.h)/v.f))
+  const scale=Math.min(1,upper*depth/(height+size))
+  return {x:x*.72*spread,y:1.2+(height-1.2)*scale,z:v.z+depth,size:size*scale}
 }
 export function fireworks(v,t,reverse=false,walking=false,dim=0){
   const c=v.c
@@ -126,29 +137,66 @@ export function fireworks(v,t,reverse=false,walking=false,dim=0){
     sites.set(time,site)
     const {x,y,z,size}=site
     const r=rand(535+time*100)
-    const strength=Math.sqrt(Math.max(0,1-age/2.65))*(reverse?.94:1)*(1-dim)
+    const willow=time===0||time===3.11
+    const life=willow?2.63:1.84
+    const energy=(1-dim)*(reverse?.78:1)
+    const strength=energy*Math.sqrt(Math.max(0,1-age/2.65))
+    const centre=v.point(x,y,z)
+    if(!centre||centre[2]<2)continue
+    const span=size*v.f/centre[2]
+    if(centre[0]<-1.8*span||centre[0]>v.w+1.8*span)continue
     c.globalAlpha=1
-    v.glow(x,y,z,size*2.18,color,.49*strength)
-    v.glow(x,y,z,size*.94,'#fff9be',.81*Math.exp(-age*6)*(1-dim))
-    const burst=t=>size*(1-Math.exp(-t*1.85))
-    for(let k=0;k<(v.economy?138:245);k++){
-      let theta=r()*tau,cos=2*r()-1,s=Math.sqrt(1-cos*cos)*(.64+.49*r())
-      let a=s*Math.cos(theta),b=s*Math.sin(theta),spark=r()
-      const at=u=>v.point(x+a*burst(u),y+b*burst(u)-1.59*u*u,z+cos*burst(u))
-      let p=at(age)
-      if(!p||p[0]<-15||p[0]>v.w+15||p[1]<-15||p[1]>v.h+15)continue
-      c.strokeStyle=spark>.77?'#fffce2':color
-      c.lineWidth=Math.max(.92,v.f*.0025*(1.17-age*.23))
-      c.beginPath();c.moveTo(p[0],p[1])
-      for(let j=1;j<4;j++){
-        const q=at(Math.max(0,age+(reverse?1:-1)*j*(.058+.047*spark)))
-        if(!q)break
-        c.lineTo(q[0],q[1])
+    v.glow(x,y,z,size*2.05,color,.43*strength)
+    v.glow(x,y,z,size*(.53+age),'#fff7db',.96*Math.exp(-age*7)*energy)
+    // Small plumes catch light from the shell as it expands. The smoke
+    // keeps drifting after the shortest stars have already gone dark.
+    for(let i=0;i<32;i++){
+      const a=r()*tau,k=r()**.5*size*(.54+.34*age)
+      const drift=Math.cos(a)*k+age*1.31
+      v.glow(x+drift,y+Math.sin(a)*k+.21*age,z,size*(.19+.33*r()),
+        i%4===0?'#bdafdb':color,(.04+.091*r())*strength, .52+.68*r())
+    }
+    const n=v.economy?128:226
+    const flight=u=>size*(1-Math.exp(-2.14*u))
+    const gravity=willow?2.38:1.89
+    const pixels=clamp(span*.0057,.82,2.45)
+    for(let k=0;k<n;k++){
+      const theta=k*2.399963+r()*.11,cos=2*r()-1
+      const speed=(k%6?.85+.23*r():.21+.44*r())*Math.sqrt(1-cos*cos)
+      const a=speed*Math.cos(theta),b=speed*Math.sin(theta),spark=r()
+      const end=life*(.53+.58*r()),wind=r()*.62
+      if(age>end)continue
+      const at=u=>{
+        const d=flight(u)
+        return v.point(x+a*d+wind*u*u,y+b*d-gravity*u*u,z+cos*d*.72)
       }
-      c.globalAlpha=strength*(.81+.19*Math.sin(k+age*32))
-      c.stroke()
-      if(k%4===0)halo(c,p[0],p[1],v.f*.023,color,strength*.73)
-      c.fillStyle='#fff9c4';c.fillRect(p[0]-.7,p[1]-.7,1.45,1.45)
+      const head=at(age)
+      if(!head||head[0]<-20||head[0]>v.w+20||head[1]<-24||head[1]>v.h+24)continue
+      const flicker=.69+.31*Math.sin(k*37+age*(18+11*spark))
+      const intensity=energy*flicker*smooth((end-age)*3.8)
+      const tail=(willow?.55:.23)*(.48+.68*spark)
+      c.strokeStyle=k%6===0?'#fff7d6':color
+      const steps=v.economy?4:7
+      let a0=head
+      for(let j=1;j<=steps;j++){
+        const u=age+(reverse?1:-1)*tail*j/steps
+        const q=at(Math.max(0,u))
+        if(!q)break
+        const fade=1-j/(steps+1)
+        c.globalAlpha=intensity*(.23+.68*fade)
+        c.lineWidth=pixels*(.34+.76*fade)
+        c.beginPath();c.moveTo(a0[0],a0[1]);c.lineTo(q[0],q[1]);c.stroke()
+        if((k+3*j)%5===1){
+          c.fillStyle='#fff6ae'
+          c.fillRect(q[0]-.5,q[1]-.5,pixels,pixels)
+        }
+        a0=q
+        if(u<=0)break
+      }
+      c.globalAlpha=intensity
+      if(k%3===0)halo(c,head[0],head[1],pixels*(6+5*spark),color,.88)
+      c.fillStyle='#fffbd4'
+      c.fillRect(head[0]-pixels,head[1]-pixels,pixels*1.76,pixels*1.76)
     }
   }
   c.restore()

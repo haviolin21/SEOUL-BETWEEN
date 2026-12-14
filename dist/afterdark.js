@@ -152,7 +152,7 @@ function terminal(s,b,z,j){
 function alley(s,b,z,j){
   for(let side of [-1,1]){
     let i=shop(j,side),n=rand(676+i*137+Math.floor(j/8)*713),x=side*(4.22+(i%3)*.17)
-    let h=s.era===2?8+n()*4:7.2+n()*5
+    let h=s.era===2?6.95+n()*4:7.2+n()*5
     const col=neon[i]
     b.box(x+side*3.25,h/2,z+3.3,6.5,h,6.6,i%2?'#535760':'#726562')
     b.side(s.store(i),x-side*.02,.15,z,6.59,3.77,2,side>0)
@@ -161,7 +161,7 @@ function alley(s,b,z,j){
       for(let t=.12;t<6.1;t+=1.62){
         const lit=n()>.57
         b.box(x-side*.092,y+.8,z+t+.7,.1,1.54,1.41,dark)
-        b.box(x-side*.153,y+.81,z+t+.7,.05,1.37,1.28,lit&&s.on?'#be8659':'#273340',lit&&s.on?2:1)
+        b.box(x-side*.153,y+.81,z+t+.7,.05,1.37,1.28,lit&&s.on?(s.era===2&&i%3?'#59aecd':'#be8659'):'#273340',lit&&s.on?2:1)
         b.box(x-side*.18,y+.8,z+t+.71,.061,1.39,.052,iron)
         b.box(x-side*.18,y+1.21,z+t+.71,.061,.055,1.34,iron)
         if(lit)for(let k=0;k<5;k++)b.box(x-side*.195,y+1.06+.083*k,z+t+.71,.06,.038,1.35,iron)

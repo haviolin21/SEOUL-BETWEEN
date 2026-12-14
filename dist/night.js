@@ -3,13 +3,17 @@ import {ascent,lastLight,sweep,updraft} from './discovery.js'
 import {submerged,brine,headlight,platform} from './depths.js'
 import {driftTicket,petals,detail} from './details.js'
 import {relightPark,risingRain} from './precursors.js'
-import {fireworks} from './reveals.js'
+import {firelight,fireworks} from './reveals.js'
+import {destinations} from './sequence.js'
+import {skyStrip} from './skyfield.js'
+import {backdrops} from './nightsight.js'
 import {AfterDark,coachSide} from './afterdark.js'
 import {waterFilm} from './grove.js'
 import {clamp,canvas,gradient,rand,tau} from './horizon.js'
 import {places} from './stories.js'
 import {park} from './park.js'
 import {alley} from './alley.js'
+import {printLift} from './pressroom.js'
 
 function paint(w,h,fn){
   const texture=canvas(w,h),ctx=texture.getContext('2d')
@@ -116,10 +120,10 @@ function coach(i,era,cabins){
       c.beginPath();c.roundRect(1,3,598,701,[68,68,26,26]);c.clip()
       c.drawImage(cabins,809,22,797,934,0,0,600,708)
       c.shadowColor='#ff8024';c.shadowBlur=10
-      text(era===3?'회 송':['속 초','강 릉','부 산','안 동','춘 천'][i],300,103,43,era===3?'#778c8e':'#ffb953')
+      text(era===3?'회 송':['속 초','강 릉','부 산','안 동','춘 천'][i],300,103,43,era===3?'#ffd293':'#ffb953')
       c.shadowBlur=0
       box(238,629,123,38,'#d59a37',5);text('서울  '+(7316+i),300,656,21,'#242436')
-      if(era===3)box(0,0,600,715,'#05283d94')
+      if(era===3)box(0,0,600,715,'#05283d54')
     })
   }
   return paint(450,533,(c,text,box)=>{
@@ -209,11 +213,10 @@ export class Night {
     let center=Math.floor((this.v.z-start)/length),num=Math.ceil(reach/length)
     return Array.from({length:num*2+1},(_,i)=>i+center-num).sort((a,b)=>Math.abs((b+.5)*length+start-this.v.z)-Math.abs((a+.5)*length+start-this.v.z))
   }
-  sky(p,t){
-    const v=this.v,c=v.c,id=this.id
-    let shift=[0,1.34,-.21,2.65][id]
+  defaultSky(v,c,id,p,t){
+    const shift=[0,1.34,-.21,2.65][id]
     this.base.sky.render(c,{...v,yaw:p.yaw+shift},t,false)
-    let dim=this.era===3?'#143238':'#040e28'
+    const dim=this.era===3?'#143238':'#040e28'
     c.fillStyle=gradient(c,v.cy-.65*v.f,v.cy,[[0,dim+'f0'],[.76,dim+(id===2?'98':'c8')],[1,id===2?'#48244aa6':dim+'97']])
     c.fillRect(0,0,v.w,v.h)
     const r=rand(117)
@@ -224,8 +227,15 @@ export class Night {
         c.fillStyle='#fffae6a1';c.fillRect(pos[0],pos[1],.95,.95)
       }
     }
-    let moon=[v.x+11,v.y+27,v.z+98]
+    const moon=[v.x+11,v.y+27,v.z+98]
     if(id!==2||this.era!==0){v.glow(...moon,12,'#ffeab7',.34);v.disk(...moon,1.64,'#fff7db')}
+  }
+  sky(p,t){
+    const v=this.v,c=v.c,id=this.id
+    if(this.field){
+      c.fillStyle='#091827';c.fillRect(0,0,v.w,v.h)
+      skyStrip(v,this.field,this.drift,tau,this.fieldHeight,1)
+    }else this.defaultSky(v,c,id,p,t)
     c.fillStyle='#15212d';c.fillRect(0,v.cy,v.w,v.h)
     for(let i of this.order(8,0,52)){
       const z=i*8
@@ -267,7 +277,7 @@ export class Night {
     c.beginPath()
     for(let q of road)c.lineTo(q[0],q[1])
     c.closePath();c.clip()
-    const amount=this.id===3?.55+.41*fold:this.id===1?.32:.14
+    const amount=this.id===3?.55+.41*fold:this.id===1?.32:this.era===0?.38:.14
     const rowScale=Math.min(.86-.27*fold,(top-1)/(h-top))
     for(let j=1;j<h-top;j+=interval){
       let y=top-j*rowScale;if(y<1)break
@@ -347,7 +357,7 @@ export class Night {
         v.slab(.024,x-1.61,x+1.66,z,z+11,'#010713')
       }
       v.tex(side,[x-1.47,lift+3.62,z],[x-1.47,lift+3.62,z+10.8],[x-1.47,lift+.25,z],near?20:5,near?3:1)
-      if(night)v.panel(x-1.47,lift+.25,lift+3.62,z,z+10.8,'#09233665')
+      if(night)v.panel(x-1.47,lift+.25,lift+3.62,z,z+10.8,'#09233638')
       for(const a of [z+1.92,z+8.9]){
         const tyre=detail(this,'tyre')
         if(tyre){
@@ -396,6 +406,30 @@ export class Night {
     }
     if(on)v.glow(-4.68,1.98,Math.round(v.z/7)*7+5,4.5,'#ff8736',.24,1.3)
   }
+  display(p){
+    const v=this.v
+    if(p.discovery?.level>=.985)return
+    fireworks(v,p.gentle?1.46:p.since,false,p.walking&&!p.gentle,p.discovery?.level||0)
+  }
+  // Composite behind the real geometry in both renderers, including the
+  // second camera used for pavement reflections. Only allocate in the park.
+  skyEffects(p){
+    const v=this.v
+    if(this.id!==2||this.era!==0)return null
+    const width=Math.min(v.w,p.economy?940:1536)
+    const scale=Math.min(width/v.w,1450/v.h)
+    const layer=this.map('shells',()=>canvas(1,1))
+    const w=Math.round(scale*v.w),h=Math.round(scale*v.h)
+    if(layer.width!==w||layer.height!==h){layer.width=w;layer.height=h}
+    const main=v.c
+    try{
+      v.c=layer.getContext('2d')
+      v.c.setTransform(w/v.w,0,0,h/v.h,0,0)
+      v.c.clearRect(0,0,v.w,v.h)
+      this.display(p)
+    }finally{v.c=main}
+    return layer
+  }
   render(p,t,active,elapsed){
     const v=this.v,c=v.c
     v.economy=p.economy
@@ -412,10 +446,15 @@ export class Night {
       this.immersionZ??=v.z+(p.walking&&!p.gentle?Math.max(0,p.velocity||0)*4.1:0)
       this.hero=submerged(this.immersionZ,p.since??5,p.gentle||!p.story&&!p.walking&&!p.crossing)
     }
+    const [file,height]=backdrops[this.id]
+    this.field=this.era===destinations[this.id]?this.assets[file]:null
+    this.fieldHeight=height
+    this.drift=this.id===1&&!p.gentle?.018*Math.sin(.46*t)+.007*Math.sin(1.05*t):0
     this.discovery=p.discovery
     this.rideTime=p.rideTime
     if(this.base.sky.gl){
       try{
+        this.base.sky.useField?.(this.field,height,this.drift,this.skyEffects(p))
         this.model??=new AfterDark(this)
         this.model.render(this,v,t,elapsed,p)
       }catch(err){
@@ -426,14 +465,17 @@ export class Night {
     if(!this.base.sky.gl){
       this.sky(p,t)
       if(this.id===1)this.terminal(elapsed,p.since??0)
-      else if(this.id===2)park(this,t)
+      else if(this.id===2){
+        if(this.era===0)this.display(p)
+        park(this,t)
+      }
       else{
         v.fold=this.era===2||this.fold<1
         v.turnDistance=62*(1-this.fold*this.fold*(3-2*this.fold))
         alley(this,t)
         v.fold=false;v.turnDistance=0
       }
-      if(this.id===3||!p.economy)this.wet(t,this.id===3&&this.fold===1?u*u*(3-2*u):0)
+      if(this.id===3||this.id===2&&this.era===0||!p.economy)this.wet(t,this.id===3&&this.fold===1?u*u*(3-2*u):0)
       else if(this.on){
         // Keep light pools when the device cannot afford the canvas reflection pass.
         for(let j of this.order(7,2,32)){
@@ -462,8 +504,11 @@ export class Night {
       if(u>.38)fireworks(v,2.6*(1-u)/.62,true)
     }
     if(this.id===2&&this.era===0){
-      if(!p.discovery?.level||p.discovery.level<.985){
-        fireworks(v,p.gentle?1.46:p.since,false,p.walking&&!p.gentle,p.discovery?.level||0)
+      if(!this.base.sky.gl&&!p.gentle){
+        c.save();c.globalCompositeOperation='screen'
+        c.globalAlpha=firelight(p.since)*.21*(1-(p.discovery?.level||0))
+        c.fillStyle=gradient(c,0,v.h,[[0,'#ff947361'],[.61,'#ffb485'],[1,'#ff8d6242']])
+        c.fillRect(0,0,v.w,v.h);c.restore()
       }
       if(!p.gentle){
         petals(v,t,false,.79)
@@ -480,7 +525,10 @@ export class Night {
     if(!p.gentle){
       if(this.id===1&&this.era===3&&p.walking)sweep(v,p)
       if(this.id===2)lastLight(v,p,!!this.base.sky.gl)
-      if(this.id===3)updraft(v,p)
+      if(this.id===3){
+        if(this.era===2)printLift(v,p,t)
+        updraft(v,p)
+      }
     }
     if(active)this.base.trace(t,places[this.id].notes)
     c.fillStyle=gradient(c,0,v.h,[[0,'#040c2052'],[.45,'#02071700'],[1,'#03081c6e']])

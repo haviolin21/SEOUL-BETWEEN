@@ -245,6 +245,17 @@ export const fragment=`
 export const nocturne=`
   uniform float clock, age, pass, level, district, fire, omen, blackout, sway, candle, coverage;
   uniform vec3 carLight;
+  float caustics(vec2 u){
+    vec2 drift=vec2(clock*.34,clock*.22);
+    u+=.26*sin(u.yx*2.2+drift)+.14*cos(u.yx*4.1-drift);
+    vec3 p=vec3(u,clock*.33);
+    const mat3 foldLight=mat3(-2.,-1.,2., 3.,-2.,1., 1.,2.,2.);
+    vec3 a=fract(p*foldLight*.53)-.5;
+    vec3 b=fract((p*foldLight)*foldLight*.21)-.5;
+    vec3 c=fract((p*foldLight)*foldLight*foldLight*.076)-.5;
+    float f=min(dot(a,a),min(dot(b,b),dot(c,c)));
+    return smoothstep(.08,.32,f);
+  }
   uniform sampler2D grain, atlas, river, road;
   uniform vec2 dims;
   varying vec3 wp, N, base;
@@ -340,8 +351,7 @@ export const nocturne=`
       float cutoff=.11+(6.+floor(-cameraPosition.z/7.)-floor((z-1.4)/7.))*.09;
       col*=1.-smoothstep(cutoff,cutoff+.12,omen)*(style>4.5?.98:.49);
       col*=mix(vec3(1.),vec3(.47,.93,1.24),smoothstep(.05,.96,omen));
-      float caustic=abs(.5*sin(z*1.4+clock*2.+x)+.5*cos(x*2.5+clock+y));
-      col+=vec3(.12,.36,.39)*pow(caustic,9.)*omen*omen;
+      col+=vec3(.12,.36,.39)*caustics(plane*.32)*omen*omen;
     }
     if(park&&age<.5){
       float glow=fire*(.32+.68*max(0.,dot(n,normalize(vec3(-.28,.88,-.38)))));
@@ -353,11 +363,17 @@ export const nocturne=`
     }
     if(!terminal && !park && age>1.5 && !old){
       float scan=exp(-abs(fract((z+y-clock*6.)/21.)-.5)*36.);
+      if(ground){
+        float wet=exp(-abs(abs(x)-1.87+noise*.85)*1.8);
+        vec3 neon=mix(vec3(1.,.25,.07),vec3(.07,.75,1.),step(0.,x));
+        col+=wet*neon*(.12+.29*pow(hash(floor(vec2(x*49.,(y+z)*7.))),5.));
+      }
       if(style>4.5||ground)col+=vec3(.051,.28,.31)*scan;
       col*=vec3(.79,1.09,1.27);
       col+=vec3(.015,.12,.18)*smoothstep(1.,11.,y);
     }
     if(old && terminal){
+      if(ground)col+=vec3(.05,.15,.19)*caustics(plane*.27);
       float fan=x*.58+y*.23-z*.31+.11*sin(clock*.61+y*.59);
       float beam=pow(max(0.,.52+.26*cos(2.12*fan)+.22*cos(4.69*fan+clock*.41)),4.);
       col+=vec3(.037,.122,.147)*beam*smoothstep(0.,7.,d);
@@ -365,8 +381,7 @@ export const nocturne=`
     }
     if(old && terminal && y>2.){
       col+=vec3(.042,.137,.161)*smoothstep(2.,5.,y);
-      float caustic=pow(abs(sin(x*2.+clock+z*.51)+sin(y*4.+clock*.33+x*.65))*.5,7.);
-      col+=vec3(.07,.25,.27)*caustic;
+      col+=vec3(.13,.32,.29)*caustics(plane*.32+vec2(z,x)*.081);
       if(style>1.5&&style<2.5)col+=base*s.rgb*.44;
       if(style>4.5)col+=vec3(.66,.63,.46);
     }

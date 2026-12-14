@@ -25,16 +25,19 @@ export function platform(s,v,t,omen){
 }
 export function headlight(v,x,y,z,intensity,wet){
   const c=v.c,q=v.point(x,y,z)
-  if(!q||q[2]<.65||intensity<.01)return
+  if(!q||q[2]<.65||intensity<.01||wet&&v.z>z)return
   const r=v.f/q[2],tint=wet?'#a9fbff':'#ffe2ac'
   c.save();c.globalCompositeOperation='screen'
   const spill=v.point(x+(wet?-.76:0),wet?y-.94:.03,z-Math.min(4,q[2]*.5))
   if(spill){
-    const beam=c.createLinearGradient(q[0],q[1],spill[0],spill[1])
-    beam.addColorStop(0,tint);beam.addColorStop(1,wet?'#6dfaff00':'#ffe3b410')
-    c.globalAlpha=intensity*(wet?.43:.21);c.fillStyle=beam
-    c.beginPath();c.moveTo(q[0]-.17*r,q[1]);c.lineTo(q[0]+.17*r,q[1])
-    c.lineTo(spill[0]+1.29*r,spill[1]);c.lineTo(spill[0]-1.29*r,spill[1]);c.fill()
+    // Integrate a feathered cone along the beam. The joints of a filled
+    // trapezoid show up like cardboard when the lamps pass close to the lens.
+    const reach=Math.min(v.h*.23,r)
+    for(let j=0;j<9;j++){
+      const u=j*.125
+      halo(c,q[0]+u*(spill[0]-q[0]),q[1]+u*(spill[1]-q[1]),reach*(.38+u*1.48),
+        tint,intensity*(wet?.091:.056)*(1-.79*u),.59)
+    }
     if(!wet)halo(c,spill[0],spill[1],r*2.38,tint,.9,.38)
   }
   c.globalAlpha=intensity
@@ -48,20 +51,33 @@ export function brine(v,t,age,hero,economy){
   c.save()
   // Suspended sediment obscures the distant city. Leave a shaft of light
   // behind the approaching coach, then reveal the mass between its lamps.
-  const fog=gradient(c,0,h,[[0,'#04617888'],[.43,'#0030475e'],[1,'#001321a6']])
+  const fog=gradient(c,0,h,[[0,'#00435c14'],[.45,'#07344926'],[1,'#00132192']])
   c.fillStyle=fog;c.fillRect(0,0,w,h)
-  const veil=1-ease(1.4,5.1,age)
+  const veil=1-ease(.42,3.38,age)
   c.globalAlpha=.93*veil;c.fillStyle='#021a2a';c.fillRect(0,0,w,h)
   c.globalAlpha=1;c.globalCompositeOperation='screen'
   const m=Math.min(w,h)
   const brightness=.5+.5*ease(1.4,6,age)
-  halo(c,w*.72,-.13*h,m*1.23,'#4eb7bb',.55*brightness)
-  for(let k=0;k<32;k++){
-    const x=w*(rng()*1.4-.2)+m*.041*Math.sin(t*.49+k)
-    const span=m*(.01+.16*rng()**4)
-    const g=gradient(c,-.1*h,h*(.4+.65*rng()),[[0,'#a9f5ee'],[1,'#318aa000']])
-    c.globalAlpha=(.016+.09*rng())*brightness;c.fillStyle=g
-    c.beginPath();c.moveTo(x,0);c.lineTo(x+span,0);c.lineTo(x-m*.48+span*1.8,h);c.lineTo(x-m*.48,h);c.fill()
+  const sun=v.point(v.x+34,v.y+48,v.z+27)
+  if(sun)halo(c,sun[0],sun[1],m*.82,'#7adacf',.23*brightness)
+  // Bubbles emerge from the four wheel wells and the vents on the roof.
+  // Every droplet follows the coach position at release, not its current pose.
+  const bubbles=rand(328),now=submerged(0,age)
+  for(let i=0;i<(economy?92:202);i++){
+    const life=(bubbles()+t*(.19+bubbles()*.13))%1
+    const origin=submerged(0,Math.max(0,age-life*3))
+    const trail=origin.z-now.z
+    const side=i%2?1:-1
+    const x=hero.x+side*1.54+life*(.32*Math.cos(i+2*t)+.36*Math.sin(t+i*7))
+    const y=hero.lift+(i%3?.45:3.71)+life*(3.8+3.7*bubbles())
+    const z=hero.z+(i%4<2?1.85:8.8)+trail+.67*bubbles()
+    const point=v.point(x,y,z),radius=bubbles()
+    if(!point||point[2]<1.1||point[0]<0||point[0]>w||point[1]<0||point[1]>h)continue
+    const [u,b,d]=point,r=clamp(v.f*(.006+.039*radius**4)/d,.52,6)
+    c.globalAlpha=.65*(1-life)*brightness*ease(.24,1.5,age)
+    c.lineWidth=Math.max(.5,r*.15)
+    c.strokeStyle='#90f4ef';c.beginPath();c.ellipse(u,b,r,.8*r,i+t*.64,.2,5.98);c.stroke()
+    c.fillStyle='#edffff';c.fillRect(u-.48*r,b-.66*r,.72*r+.36,.42*r+.33)
   }
   for(let i=0;i<(economy?96:230);i++){
     const z=rng(),x=w*rng()+m*.034*Math.sin(t*.39+i),y=h*((rng()+1-t*(.008+.097*z)%1)%1)
