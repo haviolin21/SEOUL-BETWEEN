@@ -1,4 +1,4 @@
-import {partyWall,roof} from './workshop.js'
+import {partyWall,roof,upperWall,storiesFor} from './workshop.js'
 import {shop} from './weathering.js'
 import {tau,rand} from './horizon.js'
 const colors=['#ff6942','#61d6ff','#ffac58','#fc527c','#74fddd','#ffc765','#76a4ff','#ff9a7c']
@@ -104,7 +104,15 @@ export function alley(s,t){
         }
       }else v.poly([[x,0,z],[x,h,z],[side*16,h,z],[side*16,0,z]],'#101623')
       v.panel(x,3.56,h,z,z+6.61,k%2?'#192a39':'#1f2636')
-      if(Math.abs(z-v.z)<36||blue&&z>v.z&&z<v.z+70){
+      const rise=h-3.79,floors=storiesFor(rise),rooms=upperWall(s,k,floors)
+      if(rooms){
+        s.vertical(x,z,6.6,rise,rooms,3.79)
+        if(Math.abs(z-v.z)<30)for(let f=0;f<floors;f++){
+          const sill=3.79+(f+.21)*rise/floors
+          v.tube([x-side*.09,sill,z+.58],[x-side*.09,sill,z+6.02],.074,'#182334')
+          v.tube([x-side*.15,sill+.04,z+.58],[x-side*.15,sill+.04,z+6.02],.022,'#6c7679')
+        }
+      }else if(Math.abs(z-v.z)<36||blue&&z>v.z&&z<v.z+70){
         const texture=s.map('stucco',()=>{
           const wall=document.createElement('canvas');wall.width=wall.height=256
           const c=wall.getContext('2d')
@@ -114,7 +122,7 @@ export function alley(s,t){
         })
         s.vertical(x,z,6.59,h-3.79,texture,3.79)
       }
-      for(let y=4.28;y<h-1.43;y+=2.67){
+      if(!rooms)for(let y=4.28;y<h-1.43;y+=2.67){
         v.tube([x,y+1.86,z],[x,y+1.86,z+6.6],.12,'#0e1926')
         for(let u=z+.21;u<z+6;u+=1.49){
           v.panel(x,y,y+1.58,u,u+1.34,'#0b1424')
@@ -128,11 +136,11 @@ export function alley(s,t){
           }
         }
       }
-      s.vertical(x,z,6.6,3.79,s.store(k))
+      s.vertical(x,z,6.6,3.79,s.store(k),0,[0,.217,.36,.64,1])
       v.tube([x,0,z],[x,h,z],.145,'#0b1320')
       v.tube([x-side*.08,0,z+.14],[x-side*.08,h,z+.14],.079,'#48505b')
       v.tube([x,4.03,z],[x,4.03,z+6.6],.083,'#0c1725')
-      if(k%2===0)vent(v,x-side*.16,4.05,z+1.14)
+      if(!rooms&&k%2===0)vent(v,x-side*.16,4.05,z+1.14)
       if(Math.abs(z-v.z)<21){
         for(let sy=.32;sy<4;sy+=.92)v.tube([x-side*.08,sy,z+.14],[x-side*.08,sy+.062,z+.14],.135,'#8a7870')
         v.panel(x-side*.19,1.1,1.58,z+.31,z+.77,'#4f5051')

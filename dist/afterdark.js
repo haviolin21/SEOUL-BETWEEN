@@ -1,6 +1,6 @@
 import {weather,shop,parkLamp,stallType,stallNames,platformBoard} from './weathering.js'
 import {ascent,cabinPosition,rideVisibility,tentSite} from './discovery.js'
-import {chassis,partyWall,roof} from './workshop.js'
+import {chassis,partyWall,roof,upperWall,storiesFor,rearShell} from './workshop.js'
 import {headlight} from './depths.js'
 import {detail} from './details.js'
 import {firelight} from './reveals.js'
@@ -19,9 +19,29 @@ function cable(b,x,z,l,y,drop){
   for(let i=0;i<10;i++)b.rod(point(i),point(i+1),.023,dark,6,4)
 }
 export function coachSide(s,index){
-  if(s.assets.coach&&(s.era===1||s.era===3))return s.map('express',()=>{
-    const pic=canvas(1620,540),c=pic.getContext('2d')
+  if(s.assets.coach)return s.map('express',()=>{
+    const pic=canvas(2172,724),c=pic.getContext('2d')
+    c.scale(pic.width/1620,pic.height/540)
     c.drawImage(s.assets.coach,0,0,1620,540)
+    // Reflected platform edge, dirt kicked up around each wheel well,
+    // then the polished return at the bottom of each luggage hatch.
+    const r=rand(1713)
+    if(s.era===0||s.era===2){
+      c.fillStyle=s.era===0?'#c6823930':'#215ce433';c.fillRect(0,0,1620,540)
+    }
+    for(const a of [267,1269]){
+      const g=c.createRadialGradient(a,493,24,a,493,132)
+      g.addColorStop(0,'#030612');g.addColorStop(.68,'#030714dc')
+      g.addColorStop(.72,'#61718574');g.addColorStop(.77,'#07162788');g.addColorStop(1,'#04071200')
+      c.fillStyle=g;c.fillRect(a-134,347,268,193)
+    }
+    for(let i=0;i<3200;i++){
+      c.fillStyle=i%3?'#eeb88f27':'#03050953'
+      c.fillRect(r()*1620,540-r()**3*154,1+2*r(),r()*3)
+    }
+    c.fillStyle='#060f1c9c';c.fillRect(0,247,1620,4)
+    c.fillStyle='#d2ecfcc9';c.fillRect(0,252,1620,1)
+    c.fillStyle='#afcee66b';c.fillRect(0,529,1620,1)
     // On the near side, the front of the coach projects to screen right.
     c.translate(1620,0);c.scale(-1,1)
     c.fillStyle='#142d57';c.font='bold 33px sans-serif'
@@ -30,7 +50,7 @@ export function coachSide(s,index){
   })
   return s.map('coach'+index,()=>{
     const pic=canvas(1330,394),c=pic.getContext('2d')
-    const a=s.assets.cabins&&(s.era===1||s.era===3)?'#203e74':['#973334','#225689','#25645f','#8e4567','#b15833'][index]
+    const a=s.assets.cabins?'#203e74':['#973334','#225689','#25645f','#8e4567','#b15833'][index]
     c.fillStyle=a;c.fillRect(0,0,1330,394)
     c.fillStyle='#152131';c.fillRect(0,12,1330,194)
     for(let i=0;i<9;i++){
@@ -56,8 +76,19 @@ function bus(s,b,x,z,k){
   b.box(x,1.84,z+5.54,2.94,3.31,10.84,iron)
   b.box(x,3.57,z+5.45,2.71,.18,10.64,metal,1)
   b.box(x,3.73,z+4.52,2.29,.21,4.58,iron)
-  b.sign(s.coach(k),x,.025,z,3.09,3.65,2)
-  b.side(coachSide(s,k),x-1.51,.28,z+.07,10.9,3.28,2)
+  b.sign(s.coach(k),x,.025,z,3.09,3.65,-4)
+  const rear=rearShell(s,k),side=coachSide(s,k)
+  if(rear)b.sign(rear,x,.04,z+11.034,3.09,3.63,-5,true)
+  b.side(side,x-1.51,.28,z+.07,10.9,3.28,-3)
+  // The inside flank comes into view as the empty coach banks overhead.
+  if(s.era===3)b.side(side,x+1.51,.28,z+.07,10.9,3.28,-3)
+  if(s.assets.coach){
+    for(const edge of [1.14,3.62,6.13,8.49]){
+      b.box(x-1.516,2.83,z+edge,.031,1.43,.036,dark,1)
+    }
+    for(const h of [.33,2.04,3.54])b.box(x-1.522,h,z+5.52,.046,.024,10.79,iron,1)
+    for(const end of [.078,10.971])b.rod([x-1.47,.26,z+end],[x-1.47,3.46,z+end],.073,iron,1)
+  }
   // The chassis becomes visible when the depot is underwater.
   if(s.era===3){
     b.box(x,.23,z+5.4,2.35,.35,9.96,dark)
@@ -66,7 +97,7 @@ function bus(s,b,x,z,k){
     for(let i=0;i<7;i++)b.box(x,.076,z+1.63+i*1.28,2.49,.109,.18,iron)
     b.box(x,.022,z+5.81,1.91,.155,2.54,metal)
   }
-  for(let x0 of [x-1.1,x+1.1]){
+  if(!rear)for(let x0 of [x-1.1,x+1.1]){
     b.box(x0,1.42,z+10.99,.3,.64,.05,red,2)
   }
   for(let a of [z+1.87,z+8.61]){
@@ -92,7 +123,7 @@ function bus(s,b,x,z,k){
     let X=x+sign*1.66
     b.rod([x+sign*1.31,2.86,z+.48],[X,2.82,z-.34],.048,dark)
     b.box(X,2.59,z-.31,.175,.51,.21,dark)
-    if(s.assets.cabins&&(s.era===1||s.era===3))continue
+    if(s.assets.cabins)continue
     b.rod([x+sign*.19,1.25,z-.024],[x+sign*1.1,1.78,z-.024],.016,iron)
     b.box(x+sign*.9,.72,z-.03,.52,.115,.046,tube,5)
   }
@@ -100,10 +131,16 @@ function bus(s,b,x,z,k){
 function terminal(s,b,z,j){
   const k=wrap(j,6),x=2.44
   b.box(-5.24,2.65,z+3.5,.47,5.3,7,iron)
-  b.side(s.store((k+1)%6),-4.99,0,z,7,4.33,2)
+  b.side(s.store((k+1)%6),-4.99,0,z,7,4.33,-1)
+  // Recess the glazing behind the jambs, sill and canopy return.
+  for(const at of [.08,6.91])b.box(-4.952,2.17,z+at,.115,4.36,.088,iron,1)
+  b.box(-4.91,.067,z+3.5,.23,.135,7,iron,1)
+  b.box(-4.9,4.39,z+3.5,.26,.115,7,metal,1)
   b.box(-1.78,5.57,z+3.5,10.2,.43,7,'#414550')
   b.box(16,2.88,z+3.5,1.3,5.76,7,'#3f5158')
-  for(let w=0;w<5;w++){
+  const depot=upperWall(s,k%2?3:1,2)
+  if(depot)b.side(depot,15.33,0,z,7,5.76,-2.2,true)
+  else for(let w=0;w<5;w++){
     b.box(15.32,3.7,z+.73+w*1.4,.14,1.28,1.19,k===1&&s.on?'#947958':'#324055',1)
     b.box(15.27,3.7,z+.71+w*1.4,.19,.063,1.26,iron)
   }
@@ -129,6 +166,7 @@ function terminal(s,b,z,j){
     b.box(side,.48,z,.47,.96,.46,dark)
     for(let a of [.41,.63,.85])b.box(side,a,z,.48,.112,.476,'#e6a746',2)
     b.box(side,4.82,z,.57,.54,.56,iron)
+    for(const sign of [-1,1])b.sign(s.pillar(),side,0,z+sign*.246,.403,5.24,2,sign>0)
   }
   if(!broken)b.rod([x,3.96,z],[x-1.31,5.13,z],.09,iron)
   const bay=s.bay(1+wrap(j-1,28))
@@ -175,8 +213,18 @@ function alley(s,b,z,j){
       for(const d of [-.012,6.612])b.sign(mat,x+side*.5*depth,0,z+d,depth,h,2,side<0)
     }
     b.box(x+side*.5*depth,h/2,z+3.3,depth,h,6.6,i%2?'#535760':'#726562')
-    b.side(s.store(i),x-side*.02,.15,z,6.59,3.77,2,side>0)
-    for(let y=4.37;y<h-1.65;y+=2.67){
+    b.side(s.store(i),x-side*.02,.15,z,6.59,3.77,i===2||i===4?-1.3:-1,side>0)
+    const rise=h-3.92,floors=storiesFor(rise),rooms=upperWall(s,i,floors)
+    if(rooms){
+      b.side(rooms,x-side*.018,3.92,z,6.6,rise,-2-.1*floors,side>0)
+      for(let f=0;f<floors;f++){
+        const sill=3.92+(f+.21)*rise/floors
+        b.box(x-side*.079,sill,z+3.3,.18,.079,5.46,iron)
+        b.box(x-side*.155,sill+.038,z+3.3,.038,.022,5.52,metal,1)
+      }
+      b.box(x-side*.09,3.957,z+3.3,.204,.093,6.6,iron)
+      b.box(x-side*.077,h-.037,z+3.3,.162,.087,6.6,iron,1)
+    }else for(let y=4.37;y<h-1.65;y+=2.67){
       b.box(x-side*.065,y+1.77,z+3.3,.2,.145,6.6,iron)
       for(let t=.12;t<6.1;t+=1.62){
         const lit=n()>.57
@@ -208,7 +256,7 @@ function alley(s,b,z,j){
       let point=t=>[x-2*x*t,7.47-2.04*Math.sin(t*Math.PI)+.19*k,z+.7+t*(3+2*k)]
       for(let l=0;l<10;l++)b.rod(point(l*.1),point(l*.1+.1),.022,dark,6,4)
     }
-    if(i%3===1){
+    if(!rooms&&i%3===1){
       b.box(x-side*.32,4.52,z+1.11,.51,.79,1.22,metal)
       for(let k=0;k<8;k++)b.box(x-side*.59,4.25+k*.075,z+1.13,.055,.041,1.08,iron)
     }
@@ -271,7 +319,12 @@ function park(s,b,z,j){
       return
     }
     b.box(-5.94,1.44,z,3.6,2.86,3.23,'#973f3b')
-    b.sign(s.store(kind===0?2:kind===2?0:1),-5.94,.044,z-1.624,3.51,1.97,2)
+    const shopfront=s.store(kind===0?2:kind===2?0:1)
+    b.sign(shopfront,-5.94,.044,z-1.624,3.51,1.97,-1)
+    b.side(shopfront,-4.126,.044,z-1.59,3.18,1.97,-1)
+    for(const end of [-1.59,1.59])b.box(-4.1,1.4,z+end,.098,2.8,.096,'#533831',1)
+    b.box(-4.02,.48,z,.32,.086,3.25,'#815137',1)
+    b.box(-4.11,2.04,z,.23,.094,3.42,iron,1)
     b.sign(s.banner(stallNames[kind],'#783231','#ffe5b1',62),-5.94,2.06,z-1.629,3.61,.78,2)
     b.box(-5.94,2.89,z,3.93,.23,3.71,iron)
     if(s.era===0&&!kind)b.sign(s.banner('2000. 05. 05    어린이날','#802624','#ffeebe',44),-5.94,.16,z-1.66,2.98,.55,2)
@@ -477,7 +530,7 @@ export class AfterDark extends Stage{
             this.coaches.push({coach,i,z})
           }else{
             if(i===0)this.bus=b.parent
-            bus(s,b,4.95,z,wrap(i,5))
+            bus(s,b,i===-1?9.2:4.95,z,wrap(i,5))
           }
         },i===0?0:27*13)
       }
@@ -564,7 +617,7 @@ export class AfterDark extends Stage{
       }else v.glow(...f)
     }
     if(this.bus&&s.on&&v.z<9-this.bus.position.z){
-      const lamps=s.assets.cabins&&s.era===1
+      const lamps=s.assets.cabins
       for(let k of [-1,1])headlight(v,4.95+this.bus.position.x+k*(lamps?1.21:.9),lamps?.84:.72,9-this.bus.position.z,.88,false)
     }
     if(s.id===2&&this.era===0){

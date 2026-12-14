@@ -184,7 +184,7 @@ export class Bridge {
     const v=this.v,A=v.z-442,B=v.z+610
     for(let z=Math.floor(v.z/24)*24-138;z<v.z+245;z+=24){
       const x=3.18
-      v.tube([x,1,z],[x,8.05,z],.17,steel);v.tube([x-.08,1,z],[x-.08,8.05,z],.025,'#8c7b76')
+      // The near support is drawn after the train, the overhead span behind it.
       v.tube([x,7.86,z],[10,7.86,z],.14,steel);v.tube([x,6.4,z],[6.5,7.86,z],.085,steel)
       v.tube([5.32,7.86,z],[5.32,6.76,z],.06,steel)
       for(let i=0;i<4;i++)v.tube([5.22,7.63-i*.12,z],[5.42,7.63-i*.12,z],.07,'#202a33')
@@ -244,7 +244,8 @@ export class Bridge {
         v.disk(x+.14,1.723,u,.073,'#77716b',.89)
         if(axle>.4)for(let a=0;a<tau;a+=tau/6)v.disk(x+.13,1.73+.105*Math.sin(a),u+.105*Math.cos(a),.017,'#998d7c')
       }
-      v.tex(this.side,[x,top,a],[x,top,b],[x,base,a],n,2)
+      const rows=this.assets.carriage?[0,.11,.552,.63,.742,1]:null
+      v.tex(this.side,[x,top,a],[x,top,b],[x,base,a],n,2,rows)
       if(this.past&&this.event){
         const f=this.event.radius
         const left=Math.max(a,v.z-f),right=Math.min(b,v.z+f)
@@ -253,8 +254,24 @@ export class Bridge {
           const poly=v.clip(pts.map(p=>v.vertex(...p)))
           if(poly.length){
             c.save();c.beginPath();for(const q of poly)c.lineTo(q[0],q[1]);c.closePath();c.clip()
-            v.tex(this.past.side,[x,top,a],[x,top,b],[x,base,a],n,2)
+            v.tex(this.past.side,[x,top,a],[x,top,b],[x,base,a],n,2,rows)
             c.restore()
+          }
+        }
+      }
+      if(rows&&Math.abs(a-v.z)<28){
+        v.tube([x,3.182,a],[x,3.182,b],.014,'#fff1bb84')
+        v.tube([x,2.812,a],[x,2.812,b],.018,'#1725318c')
+        if(this.era!==3&&v.x<x){
+          // Intersect the sightline to each virtual lamp with the glazing.
+          const f=(x-v.x)/(2*x-1.22-v.x),y=v.y+(5.17-v.y)*f
+          const index=Math.round(((a+9-v.z)/f+v.z-10.7)/18)
+          for(let i=index-2;i<=index+2;i++){
+            const u=v.z+f*(10.7+18*i-v.z)
+            if(u<a||u>b)continue
+            v.tube([x,2.14,u],[x,5.18,u],.095,'#0a192b45')
+            v.tube([x,y,u-.32],[x,y,u+.32],.073,'#ffd08f85')
+            v.glow(x,y,u,.58,'#ffcb81',.25,.48)
           }
         }
       }
@@ -262,7 +279,7 @@ export class Bridge {
       v.tube([x,1.94,a],[x,1.94,b],.14,'#131a27')
       if(z===head&&v.z<z){
         v.tex(this.past&&Math.abs(z-v.z)<this.event?.radius?this.past.front:this.front,[x-.03,top+.07,z],[x+3.08,top+.07,z],[x-.03,1.58,z],5,3)
-        const beam=this.era===1&&this.assets.cabins?2.86:2.62
+        const beam=this.assets.cabins?2.86:2.62
         if(this.era!==3)for(let j of [.46,2.57]){
           v.glow(x+j,beam,z-.04,2.12,'#ffba60',.5)
           v.glow(x+j,beam,z-.04,.9,'#ffe0a4',1)
@@ -402,7 +419,11 @@ export class Bridge {
         if(this.sky.bank)lastSun(v,t,s)
       }
       this.river(this.riverTime(t,still))
-      this.floor();this.train(this.era===3?this.relic??22:train);this.electric()
+      this.floor();this.electric();this.train(this.era===3?this.relic??22:train)
+      for(let z=Math.floor(v.z/24)*24-138;z<v.z+245;z+=24){
+        v.tube([3.18,1,z],[3.18,8.05,z],.17,steel)
+        v.tube([3.1,1,z],[3.1,8.05,z],.025,'#8c7b76')
+      }
       this.railings();this.lamps()
       if(this.era===3){
         this.wild(t)

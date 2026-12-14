@@ -9,10 +9,50 @@ function body(c,w,h,era){
   c.fillStyle=g;c.fillRect(0,0,w,h)
   if(era===2){c.fillStyle='#232542';c.fillRect(0,h*.12,w,h*.52)}
 }
+// Fine abrasion and runoff are baked once, never regenerated on a camera move.
+function rollingFinish(c,w,h,seed,cab=false){
+  const r=rand(seed)
+  c.save()
+  c.globalCompositeOperation='source-atop'
+  c.fillStyle=gradient(c,0,h,[[0,'#0d1c3692'],[.05,'#0b122000'],[.51,'#15254109'],[.79,'#21344b22'],[1,'#0912269a']])
+  c.fillRect(0,0,w,h)
+  for(let i=0;i<w*2;i++){
+    const x=r()*w,y=(i%3===0?.033:(cab?.68:.56))*h
+    c.fillStyle=i%4?'#37291b19':'#f9dbb419'
+    c.fillRect(x,y+r()*8,.25+r()**3*1.7,r()**4*h*(i%3===0?.085:.29))
+    c.fillStyle=i%3?'#08183332':'#ffedb931'
+    c.fillRect(x,h*(1-.18*r()**3),r()*3,r()*2)
+  }
+  if(!cab)for(let i=0;i<4;i++){
+    const x=768*i
+    c.fillStyle=['#17244326','#d285310a','#070e282f','#29445a16'][i]
+    c.fillRect(x+382,57,352,213)
+    c.fillStyle='#0b121a9c';c.fillRect(x+175,21,4,475)
+    c.fillStyle='#ffe7c682';c.fillRect(x+179,31,1,450)
+    for(const k of [0,1]){
+      const a=x+66+k*155
+      c.fillStyle='#1e2127';c.fillRect(a,272,68,4)
+      c.fillStyle='#ffe1b9';c.fillRect(a,276,68,1)
+      c.fillStyle='#dbcaaa';c.fillRect(a+13,286,41,16)
+      c.fillStyle='#652722';c.fillRect(a+13,286,41,5)
+      c.fillStyle='#423637';c.fillRect(a+16,294,35,2);c.fillRect(a+19,298,28,1)
+    }
+    c.fillStyle='#f5e6bfce';c.font='bold 20px sans-serif'
+    c.fillText('2–'+(i+1),x+23,364)
+    c.fillStyle='#162030a8';c.fillRect(x,507,768,5)
+    c.fillStyle='#f3be8cb0';c.fillRect(x,505,768,2)
+  }
+  c.restore()
+}
 export function sideTexture(era,carriage){
-  if(era===1&&carriage){
+  if(carriage&&era!==3){
     const pic=canvas(3072,512),c=pic.getContext('2d')
     for(let i=0;i<4;i++)c.drawImage(carriage,i*768,0,768,512)
+    if(era!==1){
+      c.fillStyle=era===0?'#9d581c2b':'#2066be3f';c.fillRect(0,0,3072,512)
+      c.fillStyle=era===0?'#07453688':'#17dbe6b5';c.fillRect(0,323,3072,57)
+    }
+    rollingFinish(c,3072,512,715)
     return pic
   }
   const pic=canvas(1920,360),c=pic.getContext('2d'),r=rand(71)
@@ -64,12 +104,16 @@ export function sideTexture(era,carriage){
   return pic
 }
 export function frontTexture(era,cabins){
-  if(era===1&&cabins){
+  if(cabins&&era!==3){
     const pic=canvas(800,950),c=pic.getContext('2d')
     c.beginPath();c.roundRect(2,3,796,940,[145,145,82,82]);c.clip()
     c.drawImage(cabins,4,15,796,949,0,0,800,950)
+    if(era!==1){
+      c.fillStyle=era===0?'#8b421220':'#1166c134';c.fillRect(0,0,800,950)
+    }
+    rollingFinish(c,800,950,27,true)
     c.fillStyle='#ffac54';c.shadowColor='#ff8431';c.shadowBlur=13
-    c.textAlign='center';c.font='bold 56px sans-serif';c.fillText('잠실나루',400,165)
+    c.textAlign='center';c.font='bold 56px sans-serif';c.fillText(['성 내','잠실나루','JAMSIL'][era],400,165)
     c.shadowBlur=0;c.fillStyle='#1a1e2552'
     for(let y=111;y<179;y+=4)c.fillRect(217,y,370,1)
     return pic

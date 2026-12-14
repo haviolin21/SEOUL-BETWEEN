@@ -200,6 +200,9 @@ export function park(s,t){
         }
         continue
       }
+      s.vertical(-3.83,z-.05,3.17,1.91,s.store(kind===0?2:kind===2?0:1))
+      v.panel(-3.83,1.91,2.72,z-.05,z+3.12,'#672f33')
+      v.tube([-3.83,1.93,z-.05],[-3.83,1.93,z+3.12],.096,'#d9a57b')
       s.billboard(-5.6,z-.05,1.89,3.6,.83,s.banner(stallNames[kind],'#77303d','#ffdf91',61))
       s.billboard(-5.6,z-.05,0,3.54,1.91,s.store(kind===0?2:kind===2?0:1))
       if(s.era===0&&!kind){

@@ -814,11 +814,30 @@ function tick(now){
 }
 async function init(){
   // The new photographic maps are optional. A failed download leaves the original materials intact.
+  const materials={}
+  // Only the scenes that use these maps wait for them on a direct link.
+  const preloadMaterial=async (name,ids)=>{
+    const image=await load(name).catch(()=>null)
+    if(!image)return
+    materials[name]=image
+    if(!bridge)return
+    bridge.assets[name]=image
+    if(ids.includes(chapter)){
+      night.model?.dispose()
+      night.model=null
+      night.maps.clear()
+      frames=0
+    }
+  }
   const [sky,road,concrete,daybreak,carriage,cabins,windows,coach,fair,belts,clouds]=await Promise.all([
     ...['sky','asphalt','concrete'].map(load),
-    ...['daybreak','carriage','cabins','windows','coach','fair','belts','clouds'].map(file=>load(file).catch(()=>null))
+    ...['daybreak','carriage','cabins','windows','coach','fair','belts','clouds'].map(file=>load(file).catch(()=>null)),
+    ...[['workrooms',[1,3]],['motorpool',[1]]].map(([name,ids])=>{
+      const pending=preloadMaterial(name,ids)
+      if(ids.includes(chapter))return pending
+    })
   ])
-  bridge=new Bridge(c,{sky,road,concrete,daybreak,carriage,cabins,windows,coach,fair,belts,clouds})
+  bridge=new Bridge(c,{sky,road,concrete,daybreak,carriage,cabins,windows,coach,fair,belts,clouds,...materials})
   // Only the selected location needs a panorama. Never block entry or
   // navigation on an optional download.
   const pending=new Set()

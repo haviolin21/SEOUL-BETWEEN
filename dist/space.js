@@ -99,11 +99,15 @@ export class View {
     }
     ctx.closePath();ctx.clip()
     ctx.transform(p,q,r,s,a[0]-p*a[3]-r*a[4],a[1]-q*a[3]-s*a[4])
-    const x0=Math.min(a[3],b[3],c[3]),x1=Math.max(a[3],b[3],c[3])
-    const y0=Math.min(a[4],b[4],c[4]),y1=Math.max(a[4],b[4],c[4])
+    // The expanded clip must also be covered by the sampled rectangle.
+    // Otherwise narrow gaps show through on the side of a passing vehicle.
+    const dx=Math.min(16,1/Math.max(.01,Math.hypot(p,q)))
+    const dy=Math.min(16,1/Math.max(.01,Math.hypot(r,s)))
+    const x0=Math.max(0,Math.min(a[3],b[3],c[3])-dx),x1=Math.min(img.width,Math.max(a[3],b[3],c[3])+dx)
+    const y0=Math.max(0,Math.min(a[4],b[4],c[4])-dy),y1=Math.min(img.height,Math.max(a[4],b[4],c[4])+dy)
     ctx.drawImage(img,x0,y0,x1-x0,y1-y0,x0,y0,x1-x0,y1-y0);ctx.restore()
   }
-  tex(img,a,b,d,nu=1,nv=1){
+  tex(img,a,b,d,nu=1,nv=1,rows=null){
     let pt=(u,v)=>this.vertex(a[0]+(b[0]-a[0])*u+(d[0]-a[0])*v,a[1]+(b[1]-a[1])*u+(d[1]-a[1])*v,a[2]+(b[2]-a[2])*u+(d[2]-a[2])*v,u*img.width,v*img.height)
     const face=this.clip([pt(0,0),pt(1,0),pt(1,1),pt(0,1)])
     if(!face.length)return
@@ -116,12 +120,16 @@ export class View {
       else if(ratio<1.38){nu=Math.min(3,nu);nv=Math.min(2,nv)}
       else if(ratio<3){nu=Math.min(9,nu);nv=Math.min(3,nv)}
     }
+    // Put panel boundaries on the projected seams instead of splitting the
+    // paint bands diagonally. Only pay for extra rows on nearby vehicles.
+    if(rows&&nu>1&&Math.min(...face.map(p=>p[2]))<22)nv=rows.length-1
+    else rows=null
     if(nu===1&&nv===1){
       for(let k=2;k<face.length;k++)this.tri(img,face[0],face[k-1],face[k])
       return
     }
     for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){
-      let u=i/nu,v=j/nv,U=(i+1)/nu,V=(j+1)/nv
+      let u=i/nu,v=rows?rows[j]:j/nv,U=(i+1)/nu,V=rows?rows[j+1]:(j+1)/nv
       let verts=this.clip([pt(u,v),pt(U,v),pt(U,V),pt(u,V)])
       for(let k=2;k<verts.length;k++)this.tri(img,verts[0],verts[k-1],verts[k])
     }

@@ -1,11 +1,51 @@
 import {canvas,rand,gradient,halo} from './skyfield.js'
 
+// Rectified upper floors. Each quadrant contains two different workrooms.
+// Reuse the same window locations for the physical sills and the glass shader.
+export const storiesFor=height=>Math.max(1,Math.min(3,Math.round(height/2.75)))
+export function upperWall(s,k,stories){
+  if(!s.assets.workrooms)return null
+  const tile=[0,2,3,1,2,0,1,3][k%8]
+  return s.map('workroom'+tile+'-'+stories,()=>{
+    const w=768,row=196,h=row*stories
+    const tex=canvas(w,h),c=tex.getContext('2d')
+    const photo=s.assets.workrooms,tw=photo.width/2,th=photo.height/4
+    for(let floor=0;floor<stories;floor++){
+      const source=2*(tile>>1)+(floor===0?1:0),top=h-(floor+1)*row
+      c.save()
+      if(floor===2){c.translate(w,0);c.scale(-1,1)}
+      c.drawImage(photo,(tile%2)*tw+3,source*th+2,tw-6,th-4,0,top,w,row)
+      c.restore()
+      c.fillStyle=gradient(c,top,top+row,[[0,'#070e246d'],[.17,'#08122a07'],[.65,'#080f2000'],[1,'#130b1b48']])
+      c.fillRect(0,top,w,row)
+    }
+    // Sodium lamps at street level, cooler sky toward the parapet.
+    c.fillStyle=gradient(c,0,h,[[0,'#0a143548'],[.72,'#060c201e'],[1,s.era===2?'#0f679856':'#a13f2726']])
+    c.fillRect(0,0,w,h)
+    if(s.era===3){c.fillStyle='#011629b4';c.fillRect(0,0,w,h)}
+    return tex
+  })
+}
+
 // End walls become visible across the sky as each block rolls over. Use the
 // same workroom panes, vents, cable runs and masonry in both drawing paths.
 export function partyWall(s,k){
   return s.map('return'+k%4,()=>{
     const tile=canvas(432,768),c=tile.getContext('2d'),r=rand(3829+615*(k%4))
     const box=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)}
+    const rooms=upperWall(s,k+1,3)
+    if(rooms){
+      // A narrow slice of the adjoining workshops, exposed by the bend.
+      c.drawImage(rooms,k%2?59:270,0,392,rooms.height,0,0,432,656)
+      c.drawImage(s.assets.concrete,0,656,432,112)
+      box(0,0,432,768,gradient(c,0,768,[[0,'#09142a4c'],[.79,'#0c143247'],[.86,'#071225bb'],[1,'#060e19fa']]))
+      for(const x of [9,406]){
+        box(x+4,0,12,768,'#0811238f')
+        box(x,0,7,768,'#374759')
+        box(x+1,0,2,768,'#697d8b')
+      }
+      return tile
+    }
     c.drawImage(s.assets.concrete,0,0,432,768)
     box(0,0,432,768,gradient(c,0,768,[[0,'#122034bb'],[.35,'#111c30dd'],[1,'#040c19fb']]))
     for(let j=0;j<96;j++){
@@ -54,12 +94,34 @@ export function partyWall(s,k){
   })
 }
 
+// One rear shell per depot. Place the plate in the recess beneath the grille.
+export function rearShell(s,index){
+  if(!s.assets.motorpool)return null
+  return s.map('tailgate'+index,()=>{
+    const img=canvas(660,800),c=img.getContext('2d')
+    c.beginPath();c.roundRect(1,1,658,796,[72,72,29,29]);c.clip()
+    c.drawImage(s.assets.motorpool,5,5,938,1234,0,0,660,800)
+    c.fillStyle='#142d57';c.font='bold 24px sans-serif';c.textAlign='center'
+    c.fillText('동 서 울     ·     D O N G   S E O U L',330,416)
+    c.fillStyle='#af812e';c.fillRect(266,716,121,48)
+    c.fillStyle='#171e2c';c.font='bold 21px sans-serif';c.fillText('서울',326,736)
+    c.font='bold 26px sans-serif';c.fillText(String(7316+index),326,761)
+    if(!s.on){c.fillStyle='#03263c75';c.fillRect(0,0,660,800)}
+    return img
+  })
+}
+
 // Narrow panels follow the chassis in world space. The axle, rails and
 // rivets stay in relief above this material as the bus passes overhead.
 export function chassis(s){
   return s.map('underframe',()=>{
     const tile=canvas(416,1456),c=tile.getContext('2d'),r=rand(9319)
     const box=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)}
+    if(s.assets.motorpool){
+      c.drawImage(s.assets.motorpool,951,4,299,1245,0,0,416,1456)
+      box(0,0,416,1456,gradient(c,0,1456,[[0,'#020b16c0'],[.27,'#00224123'],[.75,'#04162629'],[1,'#01070db2']]))
+      return tile
+    }
     c.drawImage(s.assets.road,0,0,416,1456)
     box(0,0,416,1456,'#020c16dd')
     for(let j=0;j<15;j++)for(let i=0;i<3;i++){

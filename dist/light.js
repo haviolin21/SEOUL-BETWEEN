@@ -99,6 +99,8 @@ export const fragment=`
     if(dot(n,dir)<0.)n=-n;
     vec3 an=abs(n);
     vec2 local=an.y>.7?wp.xz:an.x>.65?wp.zy:wp.xy;
+    bool rolling=style>1.5&&style<2.5&&wp.x>3.7;
+    if(rolling)local=st*(an.x>.8?vec2(18.49,3.22):vec2(3.16,3.79));
     vec3 grime=texture2D(grain,local*.32).rgb;
     vec3 peb=texture2D(road,wp.xz*.19).rgb;
     float speck=grime.r-.55;
@@ -182,35 +184,57 @@ export const fragment=`
       color+=vec3(1.,.62,.26)*fall*row*panes*(.11+.19*shiny);
       color+=vec3(.26,.036,.018)*fall*exp(-abs(74.8-trail)*.68);
     }
-    if(!wet && style>1.5 && style<2.5 && wp.x>3.7 && abs(age-1.)<.1){
-      // Reflect the same skyline used by the water. Vertically brushed steel
-      // has a broad response, while glass keeps the moving reflections sharp.
-      vec3 ray=reflect(-dir,n);
-      float offset=sin(57.*st.x+4.*st.y)*.002+speck*.006;
+    if(rolling){
+      // A shallow convex windscreen and slightly bowed steel doors. The dirt
+      // travels with the train. Reflected masts and lamps stay on the bridge.
+      bool side=an.x>.8;
+      float x=fract(st.x*4.);
+      float windowX=side?x:st.x;
+      float y=st.y;
+      float narrow=1.-smoothstep(.048,.06,abs(abs(x-.227)-.096));
+      float wide=smoothstep(.487,.508,x)*(1.-smoothstep(.948,.97,x));
+      float pane=side?max(wide,narrow)*(1.-smoothstep(.198,.222,abs(y-.681))):
+        (1.-smoothstep(.148,.175,abs(y-.623)))*(1.-smoothstep(.386,.421,abs(windowX-.5)));
+      float brush=texture2D(grain,local*vec2(.7,5.4)).r-.52;
+      float streak=texture2D(grain,local*vec2(2.4,.18)).g-.51;
+      float curve=side?.006*sin(6.28318*x):.13*(windowX-.5);
+      vec3 normal=normalize(n+vec3(side?0.:curve,.014*streak+.018*(y-.6),side?curve:0.));
+      vec3 ray=reflect(-dir,normal);
+      float offset=(.006*streak+.009*brush)*(1.-.84*pane);
       vec2 uv=vec2(.5+atan(ray.x,-ray.z)/6.2831853+offset,
         clamp(abs(ray.y)*1.05145/max(.12,length(ray.xz))+offset,.002,.999));
       vec3 env=texture2D(skyMap,uv).rgb;
-      float pane=1.-smoothstep(.21,.232,abs(st.y-.678));
-      if(an.x>.8){
-        float x=fract(st.x*4.);
-        float wide=smoothstep(.49,.51,x)*(1.-smoothstep(.952,.97,x));
-        float narrow=1.-smoothstep(.048,.061,abs(abs(x-.228)-.097));
-        pane*=max(wide,narrow);
-        float post=pow(max(0.,cos(wp.z*3.14159+dir.z*1.73)),58.);
-        float fresnel=(.144+.41*edge)*pane;
-        color=diffuse*mix(vec3(.78,.82,.93),vec3(1.13,1.06,.98),pane);
-        color*=.81+.19*occl;
-        color=mix(color,env,(.10+fresnel)*(1.-post*.85));
-        color+=.047*pane*post;
-      }else{
-        float windscreen=(1.-smoothstep(.15,.183,abs(st.y-.615)))*(1.-smoothstep(.388,.428,abs(st.x-.5)));
-        color=mix(diffuse,env,windscreen*(.08+.19*edge));
+      float contact=max(.0,dot(n,dir));
+      float grazing=pow(1.-min(contact,1.),5.);
+      float fresnel=mix(.158+.19*grazing,.096+.61*grazing,pane);
+      float steel=(1.-pane)*smoothstep(.16,.51,sampleMat.r);
+      float edgeLight=smoothstep(.36,1.,ray.y+.48);
+      float bevel=side?0.:smoothstep(.425,.488,abs(st.x-.5));
+      if(side){
+        float span=(wp.x-2.39)/max(.05,-ray.x);
+        float z=-wp.z-span*ray.z;
+        float mast=abs(mod(z-10.7+9.,18.)-9.);
+        float post=(1.-smoothstep(.045,.14,mast))*step(span,30.);
+        env*=1.-.8*post;
+        float lamp=exp(-.32*mast*mast-abs(wp.y+span*ray.y-5.17)*1.15);
+        env+=vec3(1.,.68,.34)*lamp*(wet?.02:.54);
       }
-    }else if(!wet && style>1.5 && style<2.5 && wp.x>3.7 && wp.y>3.35 && wp.y<4.51){
-      // Fixed bridge posts and bands of morning sky slide across the window glass.
-      float stripe=sin(wp.z*.35+wp.y*.43+dir.z*.72);
-      float glass=pow(.5+.5*stripe,14.);
-      color=mix(color,vec3(.89,.91,1.),(.035+.155*glass)*(.49+edge));
+      if(wet){
+        // Most of the abandoned metal has lost its gloss.
+        color=mix(color,env,(.05+.17*grazing)*pane*(.9+streak));
+        color+=vec3(.17,.20,.15)*steel*max(0.,brush)*occl;
+      }else{
+        vec3 face=sampleMat.rgb*(.954+.16*streak+.09*brush);
+        vec3 metal=face*mix(vec3(.64,.7,.81),vec3(1.09,.975,.89),edgeLight);
+        metal*=.79+.21*occl;
+        vec3 glass=face*(side?1.01:.91);
+        color=mix(metal,glass,pane);
+        color=mix(color,env,fresnel*(.25+.75*max(pane,steel)));
+        float shine=pow(clamp(dot(ray,sun),0.,1.),mix(14.,118.,pane));
+        color+=sunlight*occl*(shine*(.19+.23*steel)+steel*(.052+.06*edgeLight)+bevel*.083);
+        // Retain luminance in the destination display and headlamps.
+        if(!side)color=mix(color,sampleMat.rgb*1.09,smoothstep(.66,.98,sampleMat.r));
+      }
     }
     float toward=pow(max(0.,dot(-dir,sun)),7.);
     vec3 air=mix(mist,vec3(1.,.867,.67),toward*.82);
@@ -296,6 +320,70 @@ export const nocturne=`
     float rim=pow(1.-max(0.,dot(n,dir)),3.);
     if(style>.5&&style<1.5)col+=bulb*(.19+noise)*rim*reach*(old?.18:1.);
     if(style>1.5&&style<2.5)col=base*s.rgb*(old?.58:1.08)*(.97+noise*.48);
+    // Negative finishes are unlit photographs. Keep dirt in object space
+    // and project the reflected light in world space, even on a rolling bus.
+    if(style<-.5){
+      vec3 ray=reflect(-dir,n);
+      float edge=clamp(1.-dot(dir,n),0.,1.);
+      float fresnel=.052+.73*edge*edge*edge*edge*edge;
+      bool vehicle=style< -2.5;
+      bool flank=style> -3.5;
+      vec2 size=vehicle?(flank?vec2(10.9,3.28):vec2(3.09,3.65)):vec2(6.6,3.78);
+      vec2 local=st*size;
+      float soil=texture2D(grain,local*vec2(1.07,.21)).g-.52;
+      float dust=texture2D(road,local*vec2(.64,1.33)).r-.34;
+      float dirt=clamp(.96+.31*soil+.18*dust,.71,1.1);
+      vec3 paint=s.rgb*base;
+      if(vehicle){
+        bool rear=style< -4.5;
+        float glass=flank?smoothstep(.537,.568,st.y):
+          smoothstep(.36,.41,st.y)*(1.-smoothstep(rear?.87:.78,rear?.91:.814,st.y));
+        // Keep the rubber seals, mullions and the destination board dark.
+        if(flank)glass*=smoothstep(.01,.05,abs(fract((st.x-.108)*4.52+.5)-.5));
+        else glass*=1.-smoothstep(.424,.479,abs(st.x-.5));
+        float wrap=flank?0.:pow(abs(2.*st.x-1.),4.);
+        ray.x+=.24*(st.x-.5)*wrap+.014*soil;
+        ray.y+=.055*(st.y-.65)+.03*dust;
+        vec3 env=mix(vec3(.015,.026,.043),vec3(.2,.34,.48),smoothstep(-.24,.52,ray.y));
+        if(old){
+          // Passing ripples are visible in glass, not printed on the coach.
+          float band=sin(ray.x*8.+ray.y*17.+clock*.77+wp.z*.29);
+          env+=vec3(.09,.28,.31)*smoothstep(.34,.99,band);
+        }else{
+          // Mirror the two rows of 3.73 m tubes and the actual 7 m bay spacing.
+          float dist=(4.894-y)/max(.04,ray.y);
+          vec2 hit=vec2(x,z)+vec2(ray.x,-ray.z)*dist;
+          float strip=min(abs(hit.x+3.2),abs(hit.x-.9));
+          float span=abs(mod(hit.y-4.9+3.5,7.)-3.5);
+          float tube=exp(-strip*mix(2.2,7.5,glass))*(1.-smoothstep(1.75,2.18,span));
+          float posts=abs(mod(z-ray.z*(x-2.44)/max(.03,-ray.x)+1.5,7.)-3.5);
+          env+=vec3(1.,.9,.72)*tube*smoothstep(.08,.33,ray.y)*2.4;
+          env*=1.-.72*(1.-smoothstep(.14,.29,posts))*step(ray.x,-.1);
+        }
+        float bottom=smoothstep(.012,.22,st.y);
+        col=paint*dirt*(old?.78:.83+.16*reach)*(.76+.24*bottom);
+        col=mix(col,env,clamp((.068+fresnel+.08*wrap)*(.35+.65*glass),0.,.6));
+        col+=paint*bulb*reach*(old?.02:.18)*(1.-glass);
+        col+=vec3(.12,.19,.22)*wrap*(.4+rim);
+      }else{
+        bool rooms=style< -1.5;
+        float floors=round((-style-2.)*10.);
+        float height=rooms?fract(st.y*floors):st.y;
+        float pane=smoothstep(.16,.24,height)*(1.-smoothstep(.81,.87,height));
+        pane*=1.-smoothstep(.385,.425,abs(st.x-.5));
+        if(!rooms)pane=(style< -1.1?0.:1.)*smoothstep(.053,.1,st.y)*(1.-smoothstep(.69,.755,st.y));
+        float lit=smoothstep(.35,.86,max(paint.r,max(paint.g,paint.b)));
+        float beam=exp(-abs(u-.42+ray.z*2.46+soil*.12)*2.85);
+        float darken=rooms?.83:.99;
+        col=paint*dirt*(old?.52:darken)*(.9+.14*reach);
+        col+=paint*lit*(old?.06:.28);
+        col+=bulb*reach*(old?.018:.19)*paint*(1.-pane);
+        if(!old){
+          vec3 reflected=bulb*(.046+.31*beam)+vec3(.04,.077,.121);
+          col+=reflected*(fresnel+.095)*pane*(1.-lit*.66);
+        }
+      }
+    }
     if(style>2.5&&style<3.5)col*=old?1.19:.68;
     if(style>4.5&&style<5.5)col=base*s.rgb*(old?.29:1.55);
     if(style>6.5){

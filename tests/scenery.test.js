@@ -20,13 +20,18 @@ test('All four walks build finite geometry at all four dates and restore the dis
     setRenderTarget:t=>target.push(t),render:noop}
   const sky={gl,uniforms:Object.fromEntries(['yaw','focal','elapsed','level','res','district'].map(k=>[k,{}]))}
   const v=new View(ctx)
-  const base={assets:{road:make(),concrete:make(),carriage:make(),cabins:make(),windows:make(),coach:make(),daybreak:make(),fair:make()},sky,v,side:make(),front:make(),deck:make()}
+  const base={assets:{road:make(),concrete:make(),carriage:make(),cabins:make(),windows:make(),coach:make(),daybreak:make(),fair:make(),workrooms:make(),motorpool:make()},sky,v,side:make(),front:make(),deck:make()}
   try{
     for(let era=0;era<4;era++)for(let i=0;i<4;i++){
       base.era=era
       const n=new Night(base)
       if(i)n.set(i,era)
       const scene=i?new AfterDark(n):new Viaduct(base)
+      if(i===3||i===1)assert.ok([...n.maps.keys()].some(key=>key.startsWith('workroom')))
+      if(i===1){
+        assert.equal(n.maps.get('tailgate0').width,660)
+        if(era===3)assert.ok(n.maps.has('underframe'))
+      }
       const childCount=scene.scene.children.length
       const geometries=new Set()
       scene.scene.traverse(o=>{if(o.geometry)geometries.add(o.geometry)})
@@ -104,19 +109,21 @@ test('No train rumble in other places, in the distant future or while paused',()
 })
 
 test('The Canvas terminal uses the empty coach side in the depot and underwater',()=>{
-  const noop=()=>{}, side={},drawn=[]
-  const c=new Proxy({createLinearGradient:()=>({addColorStop:noop}),
+  const noop=()=>{}, side={},motorpool={},drawn=[]
+  const c=new Proxy({createLinearGradient:()=>({addColorStop:noop}),createRadialGradient:()=>({addColorStop:noop}),
     drawImage:img=>drawn.push(img)}, {get:(o,k)=>o[k]??noop})
   const make=()=>({getContext:()=>c})
   const v=new Proxy({z:0,tex:img=>drawn.push(img)},{get:(o,k)=>o[k]??noop})
   globalThis.document={createElement:make}
   try{
-    const n=new Night({v,assets:{concrete:make(),road:make(),cabins:make(),coach:side}})
+    const n=new Night({v,assets:{concrete:make(),road:make(),cabins:make(),coach:side,motorpool}})
     for(const age of [1,3]){
       n.set(1,age);drawn.length=0
       n.terminal(0,3)
       assert.equal(drawn.filter(x=>x===side).length,1)
       assert.ok(drawn.includes(n.maps.get('express')))
+      assert.ok(drawn.includes(motorpool))
+      assert.ok(drawn.includes(n.maps.get('tailgate4'))||drawn.includes(n.maps.get('tailgate3')))
     }
   }finally{delete globalThis.document}
 })

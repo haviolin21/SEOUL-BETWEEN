@@ -1,4 +1,4 @@
-import {chassis} from './workshop.js'
+import {chassis,upperWall,rearShell} from './workshop.js'
 import {patina,weather,platformBoard} from './weathering.js'
 import {ascent,lastLight,sweep,updraft} from './discovery.js'
 import {submerged,brine,headlight,platform} from './depths.js'
@@ -35,7 +35,14 @@ function facade(i,place,era,{concrete:wall,windows}){
   const town=place===3
   return paint(870,530,(c,text,box)=>{
     const r=rand(71+i*421),glow=colors[i],w=870
-    const title=town?boards[i]:onion[i%6]
+    if(place===2&&windows){
+      // The park sign is mounted above the striped awning.
+      c.drawImage(windows,748,709,733,347,0,0,w,530)
+      box(0,0,w,530,gradient(c,0,530,[[0,'#110e2444'],[.55,'#200e0d08'],[1,'#1615258e']]))
+      if(era===3)box(0,0,w,530,'#0c1a23cf')
+      return
+    }
+    const title=town?boards[i]:place===2?'매 점':onion[i%6]
     box(0,0,w,530,'#293845')
     c.globalAlpha=.31;c.drawImage(wall,0,0,w,530);c.globalAlpha=1
     const shut=(town&&i%3===0)||era===3
@@ -85,6 +92,16 @@ function facade(i,place,era,{concrete:wall,windows}){
     c.shadowBlur=0
     box(0,114,w,6,'#0d1623')
     patina(c,w,112,235+i)
+    if(windows){
+      // Recessed transom shadow, grime below the glass and a thin sill.
+      box(0,117,w,413,gradient(c,117,530,[[0,'#070b16c4'],[.1,'#080c1800'],[.79,'#0c182300'],[1,'#061120a6']]))
+      for(const edge of [3,855]){
+        box(edge,118,12,412,'#101620')
+        box(edge+3,118,2,412,'#c6bcac89')
+      }
+      box(0,517,w,13,'#252b35')
+      box(0,517,w,2,'#cbbfa077')
+    }
     if(town){
       // Narrow frames, rubber seals, brushed steel kick plates and old stickers.
       for(const x of [5,268,604,850]){
@@ -116,10 +133,13 @@ function neonSign(label,col,off){
   })
 }
 function coach(i,era,cabins){
-  if(cabins&&(era===1||era===3)){
+  if(cabins){
     return paint(600,715,(c,text,box)=>{
       c.beginPath();c.roundRect(1,3,598,701,[68,68,26,26]);c.clip()
       c.drawImage(cabins,809,22,797,934,0,0,600,708)
+      if(era===0||era===2){
+        box(0,0,600,715,era===0?'#c6823926':'#215ce433')
+      }
       c.shadowColor='#ff8024';c.shadowBlur=10
       text(era===3?'회 송':['속 초','강 릉','부 산','안 동','춘 천'][i],300,103,43,era===3?'#ffd293':'#ffb953')
       c.shadowBlur=0
@@ -165,6 +185,21 @@ export class Night {
     this.base.sky?.useField?.(null,0,0,null)
   }
   coach(i){return this.map('b'+i,()=>coach(i,this.era,this.assets.cabins))}
+  pillar(){
+    return this.map('pillar',()=>paint(96,1088,(c,text,box)=>{
+      const r=rand(8841)
+      for(let y=0;y<1088;y+=272)c.drawImage(this.assets.concrete,0,y,96,272)
+      box(0,0,96,1088,gradient(c,0,1088,[[0,'#061026e3'],[.22,'#1b3047aa'],[.5,'#203349b4'],[.8,'#0d1827c6'],[1,'#040915ef']]))
+      box(0,882,96,206,'#0a121cda')
+      for(const line of [897,956,1015])box(0,line,96,27,'#d88c37d1')
+      for(let i=0;i<1800;i++)box(r()*96,1088*r(),r()*3,r()**3*12,i%3?'#070d1a45':'#ebdda22b')
+      for(const x of [8,79])for(let y=38;y<1030;y+=179){
+        box(x,y,8,10,'#081021bd');box(x,y,6,5,'#9ca19987')
+      }
+      box(0,0,5,1088,'#b6c4c45c');box(88,0,8,1088,'#08112368')
+      if(!this.on)box(0,0,96,1088,'#03203681')
+    }))
+  }
   bay(i){
     return this.map('bayNum'+i,()=>paint(180,170,(c,text,box)=>{
       box(0,0,180,170,'#132b47');box(6,6,168,158,'#e3aa5a')
@@ -200,11 +235,11 @@ export class Night {
   }
   store(i){return this.map('s'+i,()=>facade(i,this.id,this.era,this.assets))}
   sign(i){return this.map('n'+i,()=>neonSign(boards[i],colors[i],!this.on))}
-  vertical(x,a,w,h,tex,base=0){
+  vertical(x,a,w,h,tex,base=0,rows=null){
     const v=this.v,dist=Math.abs(a+w*.5-v.z)
     let n=dist<9?25:dist<23?12:5
     let b=x<0?a:a+w,d=x<0?a+w:a
-    v.tex(tex,[x,h+base,b],[x,h+base,d],[x,base,b],n,dist<12?3:2)
+    v.tex(tex,[x,h+base,b],[x,h+base,d],[x,base,b],n,dist<12?3:2,rows)
   }
   billboard(x,z,y,w,h,tex){
     const v=this.v
@@ -304,7 +339,9 @@ export class Night {
     v.slab(5.28,-6.55,2.92,v.z-190,v.z+380,'#142335')
     for(let j of this.order(7,2,55)){
       const z=2+7*j,k=(j%6+6)%6
-      this.vertical(-4.94,z,7,4.36,this.store((k+1)%6))
+      const depot=upperWall(this,k%2?3:1,2)
+      if(depot)this.vertical(15.33,z,7,5.76,depot)
+      this.vertical(-4.94,z,7,4.36,this.store((k+1)%6),0,[0,.217,.36,.64,1])
       v.panel(-4.94,4.35,5.34,z,z+7,'#0c1828')
       v.tube([-5.1,5.12,z],[2.99,5.12,z],.28,deck)
       for(let x of [-3.2,.9]){
@@ -330,7 +367,8 @@ export class Night {
     for(let j of bays){
       const i=((j%5)+5)%5
       const elapsed=this.era===1&&j===0?Math.max(0,t-.52)*1.78:0
-      let x=(night?10.8:4.84)+Math.min(4,.21*elapsed*elapsed),z=9+j*13-.87*elapsed*elapsed
+      // Keep the lane of the departing coach clear of the parked coach.
+      let x=(night?10.8:j===-1?9.09:4.84)+Math.min(4,.21*elapsed*elapsed),z=9+j*13-.87*elapsed*elapsed
       const u=clamp(since/5,0,1)
       let lift=night?.51+1.06*u*u*(3-2*u)+Math.abs(j%4)*.83+.42*Math.sin(since*.52+j*3.89):0
       if(night&&this.hero){
@@ -363,7 +401,27 @@ export class Night {
         v.slab(.012,x-1.82,x+1.78,z-.19,z+11.5,'#01050ec2')
         v.slab(.024,x-1.61,x+1.66,z,z+11,'#010713')
       }
-      v.tex(side,[x-1.47,lift+3.62,z],[x-1.47,lift+3.62,z+10.8],[x-1.47,lift+.25,z],near?20:5,near?3:1)
+      v.tex(side,[x-1.47,lift+3.62,z],[x-1.47,lift+3.62,z+10.8],[x-1.47,lift+.25,z],near?20:5,near?3:1,
+        this.assets.coach?[0,.098,.439,.469,.682,.726,1]:null)
+      if(near&&this.assets.coach){
+        const X=x-1.47
+        for(const y of [1.314,2.055]){
+          v.tube([X,lift+y,z+1.16],[X,lift+y,z+10.8],.028,'#061328cc')
+          v.tube([X,lift+y+.022,z+1.16],[X,lift+y+.022,z+10.8],.012,'#bddeee8c')
+        }
+        if(!night&&v.x<X)for(const lamp of [-3.2,.9]){
+          const f=(X-v.x)/(2*X-lamp-v.x),y=v.y+f*(4.87-v.y)
+          if(y<2.18||y>3.5)continue
+          const center=Math.round(((z+5.4-v.z)/f+v.z-4.9)/7)
+          for(let n=center-2;n<=center+2;n++){
+            const at=v.z+f*(4.9+7*n-v.z)
+            const left=Math.max(z+1.18,at-1.86*f),right=Math.min(z+10.72,at+1.86*f)
+            if(right<=left)continue
+            v.tube([X,y,left],[X,y,right],.088,'#ceeaff28')
+            v.tube([X,y,left],[X,y,right],.021,'#ebfaff83')
+          }
+        }
+      }
       if(night)v.panel(x-1.47,lift+.25,lift+3.62,z,z+10.8,'#09233638')
       for(const a of [z+1.92,z+8.9]){
         const tyre=detail(this,'tyre')
@@ -379,7 +437,7 @@ export class Night {
         const front=this.coach(i)
         v.tex(front,[x-1.56,lift+3.67,z],[x+1.56,lift+3.67,z],[x-1.56,lift+.08,z],near?10:3,near?3:1)
       }
-      if(v.z>z+10.8)this.billboard(x,z+10.8,.08+lift,3.12,3.59,this.map('rear'+i,()=>paint(450,520,(c,text,box)=>{
+      if(v.z>z+10.8)this.billboard(x,z+10.8,.08+lift,3.12,3.59,rearShell(this,i)??this.map('rear'+i,()=>paint(450,520,(c,text,box)=>{
         box(3,3,444,513,'#344150',35);box(15,22,420,215,'#131d29',23)
         box(15,255,420,65,'#942e30');text('DONG SEOUL',225,299,26)
         for(let x of [37,374])box(x,367,40,94,'#da5139',16)
@@ -389,7 +447,7 @@ export class Night {
         v.tube([x+side*1.42,2.68+lift,z],[x+side*1.73,2.65+lift,z],.079,'#151b20')
         v.tube([x+side*1.7,2.76+lift,z],[x+side*1.7,2.3+lift,z],.18,'#192333')
         if(!night&&v.z<z){
-          headlight(v,x+side*(this.era===1?1.21:.96),this.era===1?.84:.76,z,.86,false)
+          headlight(v,x+side*(this.assets.cabins?1.21:.96),this.assets.cabins?.84:.76,z,.86,false)
         }
       }
     }
@@ -405,6 +463,7 @@ export class Night {
       v.tube([2.13,0,z],[2.13,5.2,z],.042,'#6d7679')
       v.tube([2.27,.04,z],[2.27,.82,z],.35,'#19212b')
       v.tube([2.27,.68,z],[2.27,.97,z],.35,'#d39247')
+      if(Math.abs(z-v.z)<25)this.billboard(2.27,z,0,.35,5.28,this.pillar())
       v.tube([2.24,4.16,z],[.85,5.22,z],.175,deck)
       if(j!==0)this.billboard(2.22,z,2.59,.84,.84,this.map('bay'+(j%28),()=>paint(170,170,(c,text,box)=>{
         box(0,0,170,170,'#132b47');box(5,5,160,160,'#e3aa5a')
