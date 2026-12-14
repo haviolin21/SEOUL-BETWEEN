@@ -2,5 +2,8 @@
   "name": "seoul-between",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node --test" }
+  "scripts": {
+    "test": "node --test",
+    "versions": "node tools/versions.mjs"
+  }
 }
