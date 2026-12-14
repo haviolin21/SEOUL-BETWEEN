@@ -1,3 +1,4 @@
+import {Discovery} from './discovery.js'
 import {cueProgress,rideRate} from './precursors.js'
 import {distanceLabel,guidedSpeed,stepAlong,walkingView,wheelAhead} from './route.js'
 import {Journal,initImmersion} from './walk.js'
@@ -24,6 +25,13 @@ let active=false,auto=false,run=false,first=true,year=1,bridge,time=0,train=20,s
 let travel=null,prev=0,drag=null,pad=null,jx=0,jy=0,direction=1,nextNote=null,elapsed=0
 let film=null,lens,origin=20,arrival=0
 let pace=OPENING
+const discovery=new Discovery()
+let idle=0
+function newWalk(){
+  discovery.reset(p.z);idle=0
+  p.discovery=null;p.velocity=0
+  $('finish').hidden=$('read').hidden=true
+}
 const timer=new WalkTimer(),journal=new Journal(),immersion=initImmersion()
 const preferenceKey='seoul-between.tempo.v1'
 let settings=preferences()
@@ -84,6 +92,7 @@ function render(markers){
   p.story=!!film
   p.crossing=!!travel
   p.walking=active&&!film
+  p.discovery=p.walking&&!p.gentle&&!travel&&year===destinations[chapter]?discovery:null
   if(chapter){
     p.fold=1
     if(chapter===3&&travel&&!travel.gentle){
@@ -140,6 +149,7 @@ function yearNow(i){
   if(bridge.era!==i)bridge.setYear(i)
   if(chapter&&(night.id!==chapter||night.era!==i))night.set(chapter,i)
   year=i;arrival=time;arrivalZ=p.z
+  discovery.reset(p.z);idle=0
   uiYears.forEach((btn,n)=>btn.setAttribute('aria-pressed',String(n===i)))
 }
 function updatePrelude(dt){
@@ -325,7 +335,7 @@ function leaveFilm(){
 function explore(){
   if(travel)yearNow(travel.to)
   else if(chapter===1||chapter===2)arrival=time-p.since
-  leaveFilm();release();first=year===1;looked=true
+  leaveFilm();release();newWalk();first=year===1;looked=true
   p.y=1.62;p.tilt=clamp(p.tilt,-.32,chapter===3&&year===2?1.45:chapter===1&&year===3?.88:.54)
   if(chapter===1&&year!==3)p.yaw=.19
   scheduleWalk(first?settings.walk:0)
@@ -386,7 +396,7 @@ function release(){keys.clear();resetPad();drag=null}
 function reset(){
   sound.channel();clearPassage();frames=0;first=true;cued=false;nextNote=null;$('finish').hidden=true
   journal.reset();immersion.wake();p.omen=0;p.rideTime=0
-  oldMetres=0;$('distance').textContent=distanceLabel(0);time=elapsed=count=step=0;collected=looked=false;run=false
+  newWalk();oldMetres=0;$('distance').textContent=distanceLabel(0);time=elapsed=count=step=0;collected=looked=false;run=false
   p.x=p.z=0;p.y=1.62;yearNow(1);frameCover()
   $('rush').classList.remove('active');$('rush').setAttribute('aria-pressed','false')
   scheduleWalk(active&&!film?settings.walk:0)
@@ -403,6 +413,7 @@ function start(guided){
     prev=performance.now();pace=OPENING;active=true
     document.body.classList.add('playing')
     if(!sound.muted)sound.start().then(icon)
+    newWalk()
     if(year!==1)first=false
     scheduleWalk(year===1?settings.walk:0)
     elapsed=0
@@ -593,17 +604,16 @@ function animate(dt){
     }
   }
   // 32 m completes the notebook. Walking, running and the clock continue.
-  if(!collected&&p.z>=ROUTE){
-    collected=true
-    if(age>4.5&&!timer.ready&&!travel&&!p.omen&&!document.body.classList.contains('immersed'))
-      notify('기록 세 편을 모았습니다. 멈추면 다시 읽을 수 있어요.',2600)
-  }
+  if(!collected&&p.z>=ROUTE)collected=true
   if(p.z<=0&&auto&&direction===-1){walk(false);notify('출발점에 도착했습니다. R 키로 다시 시작할 수 있어요.')}
   if(p.z===0&&oldZ===0&&f<0&&!keys.has('atStart')){notify('산책로의 시작점입니다. 앞쪽으로 걸어 보세요.');keys.add('atStart')}
   if(p.z>.15)keys.delete('atStart')
   let distance=Math.hypot(p.x-oldX,p.z-oldZ)
+  p.velocity=(p.z-oldZ)/dt
+  if(!travel&&discovery.tick(chapter,year,p,dt,p.velocity,$('gentle').checked,night.immersionZ??discovery.origin))
+    sound.discover(chapter,p.yaw)
   step+=distance/(speed>3?1.46:.88)
-  if(step>=1){step%=1;sound.step(speed>3,count++,year===3)}
+  if(step>=1){step%=1;sound.step(speed>3,count++,year===3,chapter,p.z,p.x)}
   let y=1.62+($('bob').checked&&distance>.0001?.022*Math.sin(step*tau):0)
   p.y+=(y-p.y)*Math.min(1,dt*26)
   if(Math.floor(p.z)!==oldMetres){
@@ -613,8 +623,12 @@ function animate(dt){
   const nearby=info().notes.find(n=>Math.abs(n.at-p.z)<4.5)
   if(nearby&&nearby!==nextNote&&!travel&&!p.omen)immersion.wake()
   nextNote=nearby
-  $('finish').hidden=!collected||!!nextNote||auto||!!f||!!s||!!pad||!!drag||!!travel||!!p.omen
-  $('read').hidden=!nextNote||!!p.omen||!!travel
+  // A short stop is usually just a change of direction. Leave the view clear.
+  idle=auto||f||s||pad||drag||travel||p.omen?0:idle+dt
+  const busy=!!travel||p.omen>0||timer.ready
+  $('finish').hidden=!collected||!!nextNote||busy||idle<1.15
+  $('read').hidden=!nextNote||busy||!!drag
+  if(idle>0&&idle<=dt&&collected)immersion.wake()
   elapsed+=dt
   if(travel)return
   if(first)storyBeat()

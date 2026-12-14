@@ -43,6 +43,17 @@ export class Soundscape {
       const delay=a.createDelay(.25),bounce=a.createGain()
       delay.delayTime.value=.085;bounce.gain.value=.135
       this.occlusion.connect(delay).connect(bounce).connect(this.echo).connect(this.bed)
+      // A pair of short, filtered wall returns. Keep them outside the local
+      // ambience panner so feet stay beneath the listener when looking around.
+      this.feet=a.createStereoPanner()
+      this.feet.connect(this.bed)
+      this.returns=[.086,.197].map((seconds,i)=>{
+        const delay=a.createDelay(.3),tail=a.createGain(),wall=a.createBiquadFilter(),pan=a.createStereoPanner()
+        delay.delayTime.value=seconds;tail.gain.value=0
+        wall.type='lowpass';wall.frequency.value=i?1260:2410;pan.pan.value=i?.44:-.36
+        this.feet.connect(delay).connect(wall).connect(tail).connect(pan).connect(this.bed)
+        return tail
+      })
       this.channel()
       this.rail=a.createGain();this.rail.gain.value=0
       this.pan=a.createStereoPanner();this.rail.connect(this.pan).connect(this.bed)
@@ -70,6 +81,8 @@ export class Soundscape {
       }else old.disconnect()
     }
     this.events=this.a.createGain()
+    this.signal=this.a.createStereoPanner?.()
+    this.signal?.connect(this.events)
     this.events.connect(crossing?this.out:this.local||this.out)
     this.nextLocal=this.a.currentTime+2.6
   }
@@ -101,29 +114,79 @@ export class Soundscape {
     g.gain.exponentialRampToValueAtTime(.00001,t+decay)
     o.connect(g).connect(bus||this.events||this.out);o.start(t);o.stop(t+decay+.05)
   }
-  step(run,count,water=false){
+  step(run,count,water=false,id=0,z=0,x=0){
     if(!this.a||this.muted)return
-    const feet=this.bed||this.out
+    const feet=this.feet||this.bed||this.out
+    const strength=run?1.19:1,pitch=.94+.105*Math.random()
+    this.feet?.pan.setTargetAtTime(count%2?.105:-.105,this.a.currentTime,.018)
+    // The submerged depot muffles the transient. Water on the bridge still
+    // carries a faint ring from the steel below it.
     if(water){
-      this.air(870,.24,feet,.34)
-      this.air(2540,.095,feet,.22,.047)
-      this.tone(218+count%4*26,.028,.16,.08,1.86,feet)
-      return
+      this.air(id===1?520:867,.25,feet,.38)
+      this.air(2540,.076,feet,.2,.047)
+      this.tone(218+count%4*26,.023,.19,.08,1.86,feet)
+      if(id===1)return
     }
-    this.air(380+Math.random()*140,run?.64:.47,feet,.22)
-    this.air(2180,.067,feet,.25,.027)
-    this.tone(116,.07,.14,0,.4,feet)
-    if(run&&count%4===0)this.air(1400,.082,feet,.68,.07)
+    const weight=strength*(water?.58:1)
+    this.air((id===2?340:435)*pitch,.37*weight,feet,.2)
+    this.tone((id===2?89:116)*pitch,.057*weight,.125,0,.44,feet)
+    if(id===0){
+      const seam=Math.abs(z/8.13-Math.round(z/8.13))<.076
+      this.tone(347*pitch,.024*weight,seam?.55:.25,.025,.973,feet)
+      this.tone(926*pitch,(seam?.021:.007)*weight,.32,.032,.997,feet)
+      this.air(1800,.064*weight,feet,.143,.022)
+    }else if(id===1){
+      this.air(1670,.105*weight,feet,.18,.034)
+      this.tone(214*pitch,.027*weight,.39,.031,.73,feet)
+    }else if(id===2){
+      for(let i=0;i<4;i++)
+        this.air(2210+Math.random()*3750,(.025+Math.random()*.051)*weight,feet,.042+Math.random()*.102,.028*i+Math.random()*.024)
+    }else{
+      const wet=Math.sin(z*1.23+x*.76)>.15
+      this.air(1606,.125*weight,feet,.27,.023)
+      if(wet){
+        this.air(4650,.057*weight,feet,.23,.072)
+        this.tone(476*pitch,.016*weight,.114,.093,1.72,feet)
+      }
+    }
+  }
+  discover(id,yaw){
+    if(!this.a||this.muted)return
+    const source=this.signal||this.events
+    this.bearing=[-.92,.54,-.4,0][id]
+    this.signal?.pan.setTargetAtTime(.81*Math.sin(this.bearing-yaw),this.a.currentTime,.05)
+    if(id===0){
+      this.air(153,.24,source,8,.43)
+      this.tone(83,.047,7.8,.72,.49,source)
+    }else if(id===1){
+      for(let j=0;j<3;j++){
+        this.air(362,.24,source,2.2,j*1.16)
+        this.tone(116-j*8,.036,3,j*1.16,1.71,source)
+      }
+    }else if(id===2){
+      this.air(820,.16,source,.32,.65)
+      this.tone(659,.026,4.7,1.9,.997,source)
+      this.tone(988,.009,3.7,1.91,.998,source)
+    }else{
+      for(let j=0;j<14;j++){
+        this.air(2000+j*164,.035,source,1.55,1.1+j*.52)
+        this.tone(294+j*22,.008,.27,1+j*.52,1.82,source)
+      }
+    }
   }
   shift(duration=OPENING.crossing,id=0){
     if(!this.a||this.muted)return
     this.channel(true)
     // The impact is centred and bypasses the fading directional soundscape.
+    this.bearing=[-.92,.54,-.4,0][id]
     const bass=[78,95,110,83][id]
     this.tone(bass,.15,1.07,.012,.43)
+    if(id===0)this.tone(237,.036,3.82,duration*.85,.52,this.signal)
+    if(id===2)this.tone(698,.023,2.8,duration*1.07,.996,this.signal)
     this.tone(bass*1.98,.049,.69,.023,.62)
     if(id===1){
-      this.air(1440,.34,this.out,duration*.93)
+      this.air(1440,.34,this.signal||this.out,duration*.93)
+      this.air(643,.19,this.signal||this.out,3.2,duration*.89)
       this.air(251,.69,this.out,duration*1.46,duration*.23)
       for(let i=0;i<18;i++)this.tone(270+121*Math.sin(i),.026,.15,duration*(.32+i*.038),2.4)
       this.tone(88,.118,2.54,duration*.53,.48)
@@ -187,10 +250,14 @@ export class Soundscape {
     let t=this.a.currentTime
     if(this.bed){
       const u=p.omen||0
+      const reverberation=[.065,era===3?.14:.29,.032,.165][chapter]
+      this.returns?.forEach((node,i)=>node.gain.setTargetAtTime(reverberation*(i?.48:1),t,.042))
+      if(this.signal&&this.bearing!=null)this.signal.pan.setTargetAtTime(.81*Math.sin(this.bearing-yaw),t,.081)
       const scene=acousticScene(chapter,yaw,p.x||0,p.z||0,u,remaining,live)
       this.bed.gain.setTargetAtTime(scene.bed,t,scene.bed<.8?.034:.17)
       this.filter.frequency.setTargetAtTime(scene.cutoff,t,.055)
-      this.local.gain.setTargetAtTime(scene.volume,t,.066)
+      const hush=chapter===2?1-.92*(p.discovery?.level||0):1
+      this.local.gain.setTargetAtTime(scene.volume*hush,t,.066)
       this.near.gain.setTargetAtTime([.16,.43,.115,.27][chapter],t,.26)
       this.occlusion.frequency.setTargetAtTime(scene.highs,t,.05)
       this.focus.pan.setTargetAtTime(scene.pan,t,.045)

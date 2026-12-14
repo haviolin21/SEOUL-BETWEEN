@@ -10,8 +10,9 @@ export const vertex=`
   void main(){
     vec4 p=modelMatrix*vec4(position,1.);
     if(finish>2.5 && finish<3.5){
-      float wind=sin(1.31*clock+p.z*.67+sin(p.x*1.3+clock*.62));
-      p.x+=wind*uv.y*.038;
+      float gust=.6+.4*sin(.41*clock+p.z*.18);
+      float wind=sway*gust*(sin(1.31*clock+p.z*.67+sin(p.x*1.3+clock*.62))+.36*sin(clock*3.19+p.z*2.17));
+      p.x+=wind*uv.y*(.048+.026*smoothstep(1.,6.,p.y));
       p.z+=wind*uv.y*.019;
     }
     vec3 worldNormal=mat3(modelMatrix)*normal;
@@ -26,7 +27,7 @@ export const vertex=`
       if(bend>0.){
         float movement=sway*sin(clock*1.9+p.z*.59)*smoothstep(.03,.91,bend);
         // Flexible wires and cantilevered signs move about their attachments.
-        if(finish>6.5)p.x+=.21*movement*(1.-uv.y);
+        if(finish>6.5)p.x+=.25*movement*(1.-uv.y);
         else if(finish>5.5)p.x+=.19*movement*max(0.,7.3-p.y);
         p.z=edge-(15.-p.y)*sin(bend)+beyond;
         p.y=15.-(15.-p.y)*cos(bend);
@@ -41,7 +42,7 @@ export const vertex=`
   }
 `
 export const fragment=`
-  uniform float clock, age, pass, head, level;
+  uniform float clock, age, pass, head, level, omen;
   uniform sampler2D grain, atlas, depthAtlas, river, road, skyMap;
   uniform vec3 sun, mist, sunlight;
   uniform vec2 dims;
@@ -93,6 +94,16 @@ export const fragment=`
     if(wet)light=vec3(.58,.71,.75)+n.y*.13;
     vec3 color=diffuse*(light*(.72+.28*ao)+sunlight*occl*(.85*facing+.09));
     color+=sunlight*occl*shiny*(gloss*.74+edge*.21);
+    if(shiny>.9 && wp.y<1.58 && abs(wp.x)<3.8){
+      float chip=texture2D(grain,local*vec2(4.6,2.8)).g;
+      float oxide=smoothstep(.47,.67,.53*chip+.45*cloud+.48*speck+(wet?.14:0.));
+      color=mix(color,vec3(.39,.179,.082)*(.65+occl*.45+chip*.53),oxide*(wet?.81:.38));
+      color+=vec3(.37,.30,.228)*smoothstep(.64,.82,chip)*edge*(1.-oxide);
+    }
+    if(wp.x<-.35 && (shiny>.9||ground)){
+      float band=exp(-.51*abs(wp.z-cameraPosition.z+6.-5.*omen));
+      color+=vec3(.95,.58,.24)*band*omen*(ground?.24:.84)*smoothstep(.37,3.18,-wp.x);
+    }
     if(wet && !plant && !ground){
       float algae=texture2D(grain,local*vec2(.92,.23)+.33).r;
       float damp=smoothstep(.47,.74,algae-.34*(cloud-.53));
@@ -112,7 +123,9 @@ export const fragment=`
       float puddle=texture2D(road,wp.xz*.066+vec2(.18,.29)).r;
       float ripple=texture2D(grain,wp.xz*vec2(.28,1.31)+vec2(.042,.031)*clock).g-.52;
       float rough=peb.g-.33;
+      puddle+=.13*speck+.24*(texture2D(grain,wp.xz*vec2(.082,.216)).g-.5);
       float water=wet?1.-smoothstep(.19,.52,puddle-.11+.25*cloud):smoothstep(.39,.61,puddle+.17*cloud);
+      ripple+=.087*sin(wp.z*8.2+wp.x*4.1+clock*1.62)*water;
       uv+=vec2(.018*ripple,.061*ripple)+(wet?.014:.094)*rough*vec2(.18,1.);
       vec3 reflection=texture2D(river,clamp(uv,.002,.998)).rgb;
       float side=min(wp.x+3.55,2.55-wp.x);
@@ -127,6 +140,7 @@ export const fragment=`
         color=mix(color,reflection,(.027+water*.29)*(.6+edge*.55));
         color+=sunlight*occl*sheen*(.26+water*.32);
       }
+      color+=vec3(.84,.48,.22)*omen*.22*exp(-abs(wp.x+2.83)*1.5)*(.48+water*.48);
       color*=contact;
       if(!wet){
         float z=mod(-wp.z-10.7+9.,18.)-9.;
@@ -191,7 +205,8 @@ export const fragment=`
 
 // Ambient night exposure, pools cast by local lights and irregular reflections.
 export const nocturne=`
-  uniform float clock, age, pass, level, district, fire, omen;
+  uniform float clock, age, pass, level, district, fire, omen, blackout, sway, candle;
+  uniform vec3 carLight;
   uniform sampler2D grain, atlas, river, road;
   uniform vec2 dims;
   varying vec3 wp, N, base;
@@ -222,6 +237,9 @@ export const nocturne=`
     vec3 light=vec3(.28,.38,.55)+n.y*.06;
     float reach=1./(1.+.15*side*side+.13*u*u);
     if(old)light+=vec3(.074,.138,.185)*(.45+.55*sin(z*.67+x*.21));
+    float block=.5+.5*sin(z*.107+cos(.071*z)*1.38+district*4.);
+    float ballast=1.-sway*.135*pow(.5+.5*cos(clock*3.3+floor(z/a)*17.),16.)*smoothstep(.35,.92,block);
+    bulb*=ballast*(.76+.4*block);
     if(!old)light+=bulb*reach*(.64+.26*n.y)+vec3(.13,.094,.073)*smoothstep(1.,4.,abs(x));
     vec3 col=base*s.rgb*light*(.93+noise);
     col*=.54+.46*smoothstep(0.,.73,y);
@@ -230,13 +248,24 @@ export const nocturne=`
     if(style>1.5&&style<2.5)col=base*s.rgb*(old?.58:1.08)*(.97+noise*.48);
     if(style>2.5&&style<3.5)col*=old?1.19:.68;
     if(style>4.5&&style<5.5)col=base*s.rgb*(old?.29:1.55);
-    if(style>6.5)col=base*s.rgb*(old?.37:1.1);
+    if(style>6.5){
+      float run=clamp((z+cameraPosition.z+y-4.)/25.,0.,1.);
+      float charge=exp(-abs(run-omen)*11.)*omen;
+      float drain=texture2D(grain,plane*vec2(2.18,.15)).r;
+      col=base*s.rgb*(old?.37:1.1)*(.83+.33*drain)*ballast;
+      col+=base*s.rgb*.59*charge;
+    }
+    if(style>4.5&&style<5.5)col*=ballast;
     if(ground){
       vec2 uv=gl_FragCoord.xy/dims;
       uv.y=2.*level-uv.y;
       float grit=texture2D(road,wp.xz*.29).g-.34;
       float warp=texture2D(grain,wp.xz*vec2(.45,2.1)+clock*vec2(.027,.041)).r-.52;
-      float damp=smoothstep(.18,.53,texture2D(road,wp.xz*.095).r+.14*noise);
+      float region=texture2D(grain,wp.xz*vec2(.079,.15)).g;
+      float pool=texture2D(road,wp.xz*.095).r+.14*noise+.41*(region-.46)+.075*sin(2.3*x+.49*z);
+      float damp=smoothstep(.275,.43,pool);
+      float boundary=smoothstep(.32,.35,pool)*(1.-smoothstep(.35,.38,pool));
+      warp+=.082*sin(11.*z+3.6*x+clock*1.62)*damp;
       uv+=vec2(.015,.094)*warp+(old?.021:.17)*grit*vec2(.25,1.);
       float preFold=district>2.5?smoothstep(.02,.64,omen):0.;
       uv.x+=preFold*.014*sin(uv.y*47.+clock*3.);
@@ -245,9 +274,23 @@ export const nocturne=`
       float shine=old?.64+rim*.21:(park?.21:terminal?.38:.56)*(.4+.39*rim+.64*damp);
       col=base*s.rgb*(.79+noise)*light*(.61+.72*grit);
       if(!old)col+=bulb*reach*.133;
+      if(park){
+        float row=floor(z*2.414);
+        vec2 seams=abs(fract(vec2(x*1.2+.5*mod(row,2.),z*2.414))-.5);
+        float joint=smoothstep(.475,.498,max(seams.x,seams.y));
+        float worn=smoothstep(.31,.66,region+noise*.5);
+        col*=1.-.38*joint*(1.-smoothstep(4.,14.,d));
+        col+=vec3(.103,.073,.055)*worn*(.9-.53*joint);
+      }
       col=mix(col,mirror,clamp(shine+preFold*(.18+.18*damp),.08,.93));
+      col+=bulb*boundary*.083*(1.-smoothstep(5.,15.,d));
+      if(!old)col*=.91+.13*damp;
       if(old)col+=vec3(.011,.047,.049);
       col*=.58+.42*smoothstep(0.,1.,abs(abs(x)-(terminal?4.7:3.95)));
+    }
+    if(!park&&!terminal&&omen>0.){
+      float lift=exp(-1.8*abs((z+cameraPosition.z)*.25+y*.53-omen*8.));
+      col+=vec3(.19,.65,.82)*lift*omen*(style>4.5?.73:.29);
     }
     if(park && omen>0.){
       float wake=smoothstep(.3,.49,omen-.4*fract(.08*z+.03*x));
@@ -294,6 +337,13 @@ export const nocturne=`
       if(ground)col+=vec3(.026,.068,.094)*(.32+moonbeam);
     }
     vec3 fog=old?vec3(.13,.24,.286):park?vec3(.245,.173,.25):vec3(.12,.167,.235);
-    col=mix(col,fog,1.-exp(-max(0.,d-6.)*(old?.047:.032)));
+    float haze=(old?.047:.032)*(.82+.33*block);
+    col=mix(col,fog,1.-exp(-max(0.,d-6.)*haze));
+    if(park&&age<.5){
+      vec3 moon=vec3(.026,.041,.096)+vec3(.12,.16,.28)*min(col,vec3(.72));
+      float ember=1.-smoothstep(.9,1.6,length(wp-carLight));
+      col=mix(col,moon,blackout);
+      col+=vec3(1.,.56,.19)*s.rgb*ember*candle*blackout;
+    }
     gl_FragColor=vec4(col+(hash(gl_FragCoord.xy)-.5)*.013,1.);
   }`

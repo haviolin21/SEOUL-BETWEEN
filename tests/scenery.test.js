@@ -3,13 +3,15 @@ import assert from 'node:assert/strict'
 import {Night} from '../dist/night.js'
 import {AfterDark} from '../dist/afterdark.js'
 import {Viaduct} from '../dist/viaduct.js'
+import {Discovery} from '../dist/discovery.js'
+import {destinations} from '../dist/sequence.js'
 import {View} from '../dist/space.js'
 import {Soundscape} from '../dist/sound.js'
 
 // Real Three.js geometry and camera, with stand-ins for the canvas drawing API and GPU.
 test('All four walks build finite geometry at all four dates and restore the display pass',()=>{
   const noop=()=>{}
-  const ctx=new Proxy({createLinearGradient:()=>({addColorStop:noop}),canvas:{width:390,height:844}},
+  const ctx=new Proxy({globalAlpha:1,createRadialGradient:()=>({addColorStop:noop}),createLinearGradient:()=>({addColorStop:noop}),canvas:{width:390,height:844}},
     {get:(o,k)=>o[k]??noop})
   const make=()=>({width:128,height:128,getContext:()=>ctx})
   globalThis.document={createElement:make}
@@ -48,6 +50,19 @@ test('All four walks build finite geometry at all four dates and restore the dis
         assert.ok(Math.abs(-scene.deck.position.z-z)<17)
         assert.equal(scene.scene.children.length,childCount)
         if(!i&&era===3)assert.equal(scene.train.position.z,-22)
+      }
+      if(i&&era===destinations[i]){
+        const p={z:38,rideTime:9,since:15,discovery:new Discovery(),fold:1}
+        p.discovery.tick(i,era,p,18,1.82,false)
+        n.immersionZ=0;n.hero={x:4,z:4,lift:5}
+        for(const age of [0,3.6,5.5,14]){
+          p.discovery.tick(i,era,p,age-p.discovery.age,1.82,false)
+          v.aim(0,1.62,p.z,0,0,390,844)
+          scene.render(n,v,age,age,p)
+          assert.equal(scene.scene.children.length,childCount)
+          if(i===2)assert.equal(scene.uniforms.blackout.value,p.discovery.level)
+          if(i===1&&age===5.5)assert.equal(scene.coaches.filter(({coach})=>coach.position.y>5.5).length,3)
+        }
       }
       scene.dispose()
     }

@@ -6,6 +6,7 @@ import {Journal} from '../dist/walk.js'
 import {destinations,ROUTE} from '../dist/sequence.js'
 import {places} from '../dist/stories.js'
 import {acousticScene} from '../dist/sound.js'
+import {Discovery} from '../dist/discovery.js'
 import {Bridge} from '../dist/bridge.js'
 import {Night} from '../dist/night.js'
 import {View} from '../dist/space.js'
@@ -89,6 +90,9 @@ test('Software renderer draws each destination far beyond the last marker and ba
       if(id)night.set(id,year)
       for(const z of [27,32.4,71,370,1053,4537,2]){
         const p={x:-1,y:1.62,z,w:390,h:844,yaw:id===0?-.92:0,tilt:.12,walking:true,since:14,rideTime:20,economy:true}
+        p.discovery=new Discovery()
+        p.discovery.tick(id,year,p,18,1.82,false)
+        p.discovery.tick(id,year,p,4,1.82,false)
         if(id)night.render(p,22,true,0)
         else bridge.render(p,22,0,true)
         assert.equal(bridge.v.z,z)

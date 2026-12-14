@@ -1,3 +1,5 @@
+import {weather,shop,parkLamp,stallType,stallNames,platformBoard} from './weathering.js'
+import {ascent,cabinPosition} from './discovery.js'
 import {headlight} from './depths.js'
 import {detail} from './details.js'
 import {firelight} from './reveals.js'
@@ -128,7 +130,7 @@ function terminal(s,b,z,j){
     for(let x of [-2.76,1.32])b.rod([x,5.3,z-.6],[x,4.45,z-.6],.033,dark)
     b.box(-.72,3.64,z-.55,5.07,1.69,.256,dark)
     const terminal=s.banner('동서울종합터미널','#184453','#ffe6bd',56)
-    const led=s.banner(s.on?(j===1?'23:50    속초   막차    1번':'대합실    ·    타는 곳'):'운 행 종 료','#0b1423','#ffb95d',39)
+    const led=s.banner(s.on?(j===1?'23:50    속초   막차    1번':'대합실    ·    타는 곳'):platformBoard(j),'#0b1423','#ffb95d',39)
     for(let back of [false,true]){
       let zz=z-(back?.418:.688)
       b.sign(terminal,-.72,3.53,zz,4.96,.89,2,back)
@@ -149,7 +151,7 @@ function terminal(s,b,z,j){
 }
 function alley(s,b,z,j){
   for(let side of [-1,1]){
-    let i=wrap(j+(side>0?1:7),8),n=rand(676+i*137),x=side*(4.22+(i%3)*.17)
+    let i=shop(j,side),n=rand(676+i*137+Math.floor(j/8)*713),x=side*(4.22+(i%3)*.17)
     let h=s.era===2?8+n()*4:7.2+n()*5
     const col=neon[i]
     b.box(x+side*3.25,h/2,z+3.3,6.5,h,6.6,i%2?'#535760':'#726562')
@@ -166,6 +168,13 @@ function alley(s,b,z,j){
       }
     }
     b.rod([x-side*.16,0,z+.13],[x-side*.16,h,z+.13],.097,metal)
+    // Tied downspouts, elbow joints and a switch box cast thin shadows
+    // against the near edge of each storefront.
+    for(let sy=.32;sy<4;sy+=.92)b.box(x-side*.17,sy,z+.13,.28,.057,.252,iron,1)
+    b.box(x-side*.171,1.34,z+.54,.239,.48,.455,'#666762',1)
+    b.box(x-side*.299,1.39,z+.54,.018,.14,.176,'#20252e')
+    b.box(x-side*.309,1.22,z+.54,.017,.032,.23,'#d49955',2)
+    b.rod([x-side*.19,1.59,z+.55],[x-side*.19,2.87,z+.55],.031,iron)
     b.box(x-side*.63,2.821,z+3.3,1.31,.149,6.45,i%2?iron:'#834537')
     b.box(x-side*1.21,2.66,z+3.3,.11,.23,6.46,i%2?'#253849':'#753530')
     b.box(x-side*1.21,2.53,z+3.3,.057,.039,5.97,col,5)
@@ -217,12 +226,12 @@ function park(s,b,z,j){
       b.rod([x,.35,a],[x,.35,a+2.2],.02,metal)
     }
     if(s.on)s.fx.push([x*.86,3,z,1.41,s.tint,.58,1.17])
-    if(wrap(j,3)===(side===1?2:0))tree(b,side*5.92,z+.7,6.4,rand(j+873))
+    if(wrap(j,3)===(side===1?2:0))tree(b,side*(5.76+.67*Math.sin(j*19)),z+.7,5.9+1.09*Math.cos(j*5),rand(j+873))
     else for(let k=0;k<5;k++)b.sign(spray(k%3,'canopy',true),side*(6+k*2),.16,z+8+k,6+k,6.8+k,3)
     for(let k=0;k<3;k++)b.sign(spray(k%3,'canopy',true),side*(16+k*3),-.29,z+3*k,10,9.8,3)
     for(let k=0;k<10;k++)b.sign(spray(k%2,'grass'),side*(3.89+.17*Math.cos(j+k)),0,z+k,1.15,.41,3)
   }
-  if(j%2){
+  if(parkLamp(j)){
     let point=k=>[(k-10)*.41,3.81+.005*(k-10)**2,z]
     for(let k=0;k<20;k++){
       b.rod(point(k),point(k+1),.014,dark,0,4)
@@ -232,11 +241,20 @@ function park(s,b,z,j){
     }
   }
   if(wrap(j,6)===1){
+    const kind=stallType(j)
+    if(kind===1||kind===4){
+      for(const side of [-1,1]){
+        for(let k=0;k<4;k++)b.box(side*(3.63-.114*k),.49,z,.107,.067,2.28,'#9c6d44')
+        for(let k=0;k<3;k++)b.box(side*3.73,.63+k*.138,z,.091,.12,2.28,'#854934')
+        for(const end of [-.81,.81])b.box(side*3.48,.24,z+end,.47,.48,.097,iron)
+      }
+      return
+    }
     b.box(-5.94,1.44,z,3.6,2.86,3.23,'#973f3b')
-    b.sign(s.store(2),-5.94,.044,z-1.624,3.51,1.97,2)
-    b.sign(s.banner('어린이대공원','#783231','#ffe5b1',62),-5.94,2.06,z-1.629,3.61,.78,2)
+    b.sign(s.store(kind===0?2:kind===2?0:1),-5.94,.044,z-1.624,3.51,1.97,2)
+    b.sign(s.banner(stallNames[kind],'#783231','#ffe5b1',62),-5.94,2.06,z-1.629,3.61,.78,2)
     b.box(-5.94,2.89,z,3.93,.23,3.71,iron)
-    if(s.era===0)b.sign(s.banner('2000. 05. 05    어린이날','#802624','#ffeebe',44),-5.94,.16,z-1.66,2.98,.55,2)
+    if(s.era===0&&!kind)b.sign(s.banner('2000. 05. 05    어린이날','#802624','#ffeebe',44),-5.94,.16,z-1.66,2.98,.55,2)
   }
 }
 function rides(stage,b,z,s){
@@ -277,7 +295,9 @@ function rides(stage,b,z,s){
   wheel.rod([0,0,-1.75],[0,0,1.75],.67,red,2,16)
   for(let i of [-1,1])wheel.box(0,0,i*1.78,.77,.77,.12,gold,5)
   wheel.finish()
-  const tent=new T.Group();tent.position.set(8.72,0,-z+18)
+  const tent=new T.Group(),section=wrap(Math.round((z-34)/65),5)
+  tent.position.set([8.72,11.4,9.8,13.7,8.7][section],0,-z+[18,-5,6,-8,13][section])
+  tent.scale.setScalar([1,.87,1.16,.82,1.02][section])
   b.parent.add(tent)
   const spin=new Batch(stage,tent)
   const polar=(i,r,y)=>[Math.cos(i*tau/28)*r,y,Math.sin(i*tau/28)*r]
@@ -367,6 +387,7 @@ function ground(s){
     c.fillStyle='#212832';c.fillRect(x,y,37,69)
     for(let j=0;j<10;j++){c.fillStyle='#82817d';c.fillRect(x+2,y+3+j*6,33,2)}
   }
+  weather(c,768,1024,s.id)
   return pic
 }
 
@@ -445,7 +466,14 @@ export class AfterDark extends Stage{
     this.uniforms.fold.value=f
     this.uniforms.sway.value=p.gentle?0:1
     this.uniforms.omen.value=p.omen||0
-    this.uniforms.fire.value=s.id===2&&this.era===0?firelight(p.since??0):0
+    const dark=s.id===2?p.discovery?.level||0:0
+    this.uniforms.blackout.value=dark
+    if(dark){
+      const [x,y,z]=cabinPosition(p.discovery,p.rideTime)
+      this.uniforms.carLight.value.set(x,y,-z)
+      this.uniforms.candle.value=Math.min(1,Math.max(0,(p.discovery.age-1.06)/1.07))
+    }else this.uniforms.candle.value=0
+    this.uniforms.fire.value=s.id===2&&this.era===0?firelight(p.since??0)*(1-dark):0
     const edge=v.z+10+(1-f*f*(3-2*f))*62
     for(const {coach,i,z} of this.coaches){
       if(i===0&&s.hero){
@@ -456,11 +484,13 @@ export class AfterDark extends Stage{
         coach.rotation.set(.009*Math.sin(clock),.012*Math.cos(clock*.36),-.04*Math.sin(.51*clock))
         continue
       }
-      coach.visible=Math.abs((s.immersionZ??v.z)-(z+offsetNear(z+5,v.z,27*13)))>22
+      const absolute=z+offsetNear(z+5,v.z,27*13)
+      const rise=ascent(p.discovery,absolute)
+      coach.visible=rise>0||Math.abs((s.immersionZ??v.z)-absolute)>22
       const q=t*.52+i*3.89,progress=Math.min(1,(p.since??5)/5)
-      const ascent=progress*progress*(3-2*progress)
-      coach.position.set(11.25+1.19*Math.sin(q*.51),1.05+2.77*ascent+.42*Math.sin(q)+Math.abs(i%4)*2.5,-z-5.4)
-      coach.rotation.set(.21+.13*Math.sin(q),-.18+.19*Math.cos(q),-.12+.14*Math.cos(q))
+      const lift=progress*progress*(3-2*progress)
+      coach.position.set(11.25+1.19*Math.sin(q*.51)-rise*5.42,.51+1.06*lift+rise*6.6+.42*Math.sin(q)+Math.abs(i%4)*.83,-z-5.4)
+      coach.rotation.set(.15+.12*Math.sin(q)+.17*rise,-.13+.16*Math.cos(q),-.09+.12*Math.cos(q)+.24*rise)
     }
     if(this.bus){
       let u=this.era===1?Math.min(9,Math.max(0,elapsed-.52)*1.78):0
@@ -474,6 +504,8 @@ export class AfterDark extends Stage{
       for(const child of hub.children)if(child.isGroup)child.rotation.z=-hub.rotation.z
     }
     this.draw(s.base.sky,v,t,0,p.economy)
+    v.c.save()
+    v.c.globalAlpha*=1-dark
     for(const light of this.fx){
       const z=light[2]+offsetNear(light[2],v.z,this.streetPeriod)
       if(Math.abs(v.z-z)>=(s.id===3&&s.era===2?72:39))continue
@@ -499,5 +531,6 @@ export class AfterDark extends Stage{
       if(Math.abs(z-v.z)>=22)continue
       v.glow(x+.29*Math.cos(t+z),y+.21*Math.sin(t+z),z,.097,'#ffeb98',.52+.33*Math.sin(t*.83+z))
     }
+    v.c.restore()
   }
 }

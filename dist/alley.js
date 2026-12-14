@@ -1,3 +1,4 @@
+import {shop} from './weathering.js'
 import {tau,rand} from './horizon.js'
 const colors=['#ff6942','#61d6ff','#ffac58','#fc527c','#74fddd','#ffc765','#76a4ff','#ff9a7c']
 function line(v,a,b,sag,sway=0){
@@ -59,10 +60,12 @@ export function alley(s,t){
   for(let j of s.order(6.6,2.85,v.fold?78:58)){
     const z=2.85+6.6*j
     const wave=v.fold&&!s.gentle?Math.min(1,Math.max(0,(z-v.z-v.turnDistance-4)/12)):0
-    const sway=wave*Math.sin(1.9*t-z*.59)*.21
+    const lead=s.gentle?0:(s.omen||0)
+    const pulse=lead*Math.exp(-Math.abs((z-v.z)*.25+1.1-lead*8)*1.35)
+    const sway=wave*Math.sin(1.9*t-z*.59)*.21+pulse*.21
     for(let side of [-1,1]){
-      const k=((j+(side>0?1:7))%8+8)%8
-      const x=side*(4.21+(k%3)*.15),r=rand(k*1203+45)
+      const k=shop(j,side)
+      const x=side*(4.21+(k%3)*.15),r=rand(k*1203+45+Math.floor(j/8)*713)
       const h=blue?8+r()*4:6+r()*5.85
       let col=colors[k]
       // Irregular roof line, deep party walls, lit workroom windows.
@@ -97,6 +100,12 @@ export function alley(s,t){
       v.tube([x-side*.08,0,z+.14],[x-side*.08,h,z+.14],.079,'#48505b')
       v.tube([x,4.03,z],[x,4.03,z+6.6],.083,'#0c1725')
       if(k%2===0)vent(v,x-side*.16,4.05,z+1.14)
+      if(Math.abs(z-v.z)<21){
+        for(let sy=.32;sy<4;sy+=.92)v.tube([x-side*.08,sy,z+.14],[x-side*.08,sy+.062,z+.14],.135,'#8a7870')
+        v.panel(x-side*.19,1.1,1.58,z+.31,z+.77,'#4f5051')
+        v.panel(x-side*.205,1.37,1.5,z+.4,z+.68,'#1b263a')
+        v.tube([x-side*.19,1.58,z+.55],[x-side*.19,2.87,z+.55],.031,'#63604d')
+      }
       const ledge=x-side*.93
       v.poly([[x,3.04,z],[x,3.04,z+6.6],[ledge,2.69,z+6.6],[ledge,2.69,z]],k%2?'#182032':'#42202c')
       v.panel(ledge,2.49,2.71,z,z+6.6,k%2?'#1a3747':'#5f2731')
@@ -110,10 +119,12 @@ export function alley(s,t){
       const u=z+1.45,ax=x-1.04*side,y=2.96+(k%3)*.42
       for(let d of [.27,3.02])v.tube([x,y+d,u],[ax,y+d,u],.091,'#0a1524')
       const sign=s.sign(k)
-      if(wave)v.tex(sign,[ax-.49,y+3.63,u],[ax+.49,y+3.63,u],[ax-.49+sway,y,u+sway*.4],2,3)
+      if(wave||pulse)v.tex(sign,[ax-.49,y+3.63,u],[ax+.49,y+3.63,u],[ax-.49+sway,y,u+sway*.4],2,3)
       else s.billboard(ax,u,y,.99,3.63,sign)
       if(on){
-        let light=k===1&&Math.sin(t*5)>.88?.07:.4
+        const ballast=s.gentle?0:Math.max(0,Math.cos(3.7*t+j*1.42))**14
+        let light=.4-(k===1?.16:.047)*ballast+.42*pulse
+        if(pulse>.05)v.glow(ax,5.55,u,2.28,'#77eeff',.49*pulse,1.76)
         v.glow(ax,y+1.75,u,1.67,col,light,2.32)
         v.glow(ax*.73,.03,u,2.74,col,.27,.21)
       }

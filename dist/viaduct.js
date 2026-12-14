@@ -193,8 +193,8 @@ function segment(s,tag,variant){
   for(let i=0;i<4;i++)b.box(2.35,.52+.109*i,4.806,.26,.046,.022,i%2?black:'#efb843')
   if(s.wild){
     grow(b,z,r)
-    tree(b,3.23,8.85+r()*2,6.6+r()*2.1,r)
-    tree(b,2.95,3.57+r(),4+r()*1.66,r)
+    if(variant!==3)tree(b,3.23,8.85+r()*2,5.3+r()*3.49,r)
+    if(variant!==2&&variant!==5)tree(b,2.95,2.37+r()*2.3,3.1+r()*2.56,r)
     // Low riverbank plants leave the sky clear along the entire 32 m walk.
     for(let j=0;j<5;j++)b.sign(spray(j%2,'vine'),3.38+j*.48,5.12+r(),6.11,1.49,1.9,3)
   }
@@ -283,9 +283,10 @@ export class Viaduct extends Stage{
     const floor=new Batch(this,this.deck)
     floor.quad([L,0,350],[R,0,350],[R,0,-160],[L,0,-160],'#ffffff',4,bridge.deck,1,31.35)
     floor.finish()
-    let spans=[segment(this,true,0),segment(this,false,1),segment(this,false,2)]
+    const spans=Array.from({length:this.wild?6:3},(_,k)=>segment(this,k===0,k))
     for(let i=-6;i<=15;i++){
-      let grp=spans[(i+30)%5===0?0:1+Math.abs(i%2)].clone()
+      const k=this.wild?[0,2,1,3,5,1,4,2,5,0,3][(i+11)%11]:(i+30)%5===0?0:1+Math.abs(i%2)
+      const grp=spans[k].clone()
       grp.position.z=-18*i;this.scene.add(grp);this.blocks.push({group:grp,z:18*i+9,base:-18*i,period:22*18})
     }
     // Far spans continue into the haze beyond the detailed close meshes.

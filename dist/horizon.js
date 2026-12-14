@@ -257,7 +257,10 @@ const fragmentShader=`
       if(y>=0.)col=orbit(col,a,y);
       else{
         float wobble=wave(vec2(a*77.,y*242.+elapsed*1.7))-.5;
-        col=mix(col,orbit(col,a+wobble*.013,-y+.037*wobble),.43+.18*wobble);
+        float wake=wave(vec2(27.*a+elapsed*.19,73.*y-elapsed*1.01))-.5;
+        col=mix(col,orbit(col,a+wobble*.013,-y+.037*wobble+.016*wake),.48+.19*wobble);
+        float spill=exp(-abs(a+.79+.28*y+wake*.09)*5.6);
+        col+=vec3(.97,.58,.31)*spill*(.075+.27*smoothstep(.16,.41,wake+.33*wobble));
       }
     }
 

@@ -102,10 +102,18 @@ export function firelight(t){
   }
   return light
 }
-export function fireworks(v,t,reverse=false){
+// Place walking bursts farther down the path. Choose a point once, then
+// project from there for the entire burst, including its reflected bloom.
+export function launchSite(v,x,y,z,size,walking){
+  if(!walking)return {x,y,z:z+65*Math.max(0,Math.ceil((v.z-39)/65)),size}
+  const depth=51+(z-48)*1.4
+  const spread=Math.min(1,v.w/v.f*.83)
+  return {x:x*.61*spread,y:Math.min(y*.84,depth*.331+1.2),z:v.z+depth,size:size*(.52+.15*spread)}
+}
+export function fireworks(v,t,reverse=false,walking=false,dim=0){
   const c=v.c
   c.save();c.globalCompositeOperation='screen';c.lineCap='round'
-  for(const [time,x,y,z,size,color] of bursts){
+  for(const [time,bx,by,bz,radius,color] of bursts){
     const age=(t-time+60)%6
     if(age>2.65||reverse&&time!==0)continue
     // Anchor a burst when it opens. Walking past a wheel must never
@@ -113,17 +121,20 @@ export function fireworks(v,t,reverse=false){
     const slot=Math.floor((t-time+60)/6)
     const sites=v.burstSites??=new Map()
     const previous=sites.get(time)
-    const shift=previous?.slot===slot&&previous.reverse===reverse?previous.shift:65*Math.max(0,Math.ceil((v.z-39)/65))
-    sites.set(time,{slot,reverse,shift})
+    const site=previous?.slot===slot&&previous.reverse===reverse?previous:
+      {slot,reverse,...launchSite(v,bx,by,bz,radius,walking)}
+    sites.set(time,site)
+    const {x,y,z,size}=site
     const r=rand(535+time*100)
-    const strength=Math.sqrt(Math.max(0,1-age/2.65))*(reverse?.94:1)
+    const strength=Math.sqrt(Math.max(0,1-age/2.65))*(reverse?.94:1)*(1-dim)
+    c.globalAlpha=1
     v.glow(x,y,z,size*2.18,color,.49*strength)
-    v.glow(x,y,z,size*.94,'#fff9be',.81*Math.exp(-age*6))
+    v.glow(x,y,z,size*.94,'#fff9be',.81*Math.exp(-age*6)*(1-dim))
     const burst=t=>size*(1-Math.exp(-t*1.85))
-    for(let k=0;k<245;k++){
+    for(let k=0;k<(v.economy?138:245);k++){
       let theta=r()*tau,cos=2*r()-1,s=Math.sqrt(1-cos*cos)*(.64+.49*r())
       let a=s*Math.cos(theta),b=s*Math.sin(theta),spark=r()
-      const at=u=>v.point(x+a*burst(u),y+b*burst(u)-1.59*u*u,z+shift+cos*burst(u))
+      const at=u=>v.point(x+a*burst(u),y+b*burst(u)-1.59*u*u,z+cos*burst(u))
       let p=at(age)
       if(!p||p[0]<-15||p[0]>v.w+15||p[1]<-15||p[1]>v.h+15)continue
       c.strokeStyle=spark>.77?'#fffce2':color

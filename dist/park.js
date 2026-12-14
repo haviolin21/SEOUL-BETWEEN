@@ -1,3 +1,4 @@
+import {parkLamp,stallType,stallNames} from './weathering.js'
 import {detail} from './details.js'
 import {spray} from './grove.js'
 import {tau,rand,canvas} from './horizon.js'
@@ -27,7 +28,7 @@ function foliage(i,era){
   return el
 }
 function wheel(s,x,z,t){
-  const {v,on,tint}=s,H=9.35,R=7.75
+  const {v,on,tint}=s,H=9.2,R=7.8
   let dark='#301e34',accent=on?(s.era===2?'#96aaff':'#ff7452'):'#41545b'
   if(!v.point(x,H,z)&&Math.abs(z-v.z)>10)return
   const hub=[x,H,z],pos=(a,r)=>[x+Math.cos(a)*r,H+Math.sin(a)*r,z]
@@ -42,7 +43,7 @@ function wheel(s,x,z,t){
   }
   if(on)v.glow(x,H,z,R*1.65,accent,.23)
   for(let j=0;j<96;j++){
-    let a=t*.083+j*tau/96,b=a+tau/96
+    let a=t*.058+j*tau/96,b=a+tau/96
     let p=pos(a,R)
     v.tube(pos(a,R).map((d,i)=>i===2?d+1.17:d),pos(b,R).map((d,i)=>i===2?d+1.17:d),.104,'#4b4051')
     v.tube(p,pos(b,R),.095,'#ad6556')
@@ -135,24 +136,26 @@ export function park(s,t){
   for(const i of s.order(8,0,85)){
     let z=i*8
     for(let side of [-1,1]){
-      let x=side*(14.5+Math.cos(z)*3),h=9.6+Math.sin(z)*2
+      const breeze=s.gentle?0:.13*Math.sin(t*.74+z*.31)
+      let x=side*(14.5+Math.cos(z)*3)+breeze,h=9.6+Math.sin(z)*2
       s.billboard(x,z,0,h,h,s.map('tree'+i%3,()=>foliage(i%3,s.era)))
     }
   }
   for(const i of s.order(65,34,83)){
     const d=Math.abs(34+65*i-v.z)
-    if(d<68){
-      v.c.save();v.c.globalAlpha=Math.min(1,(68-d)/20)
-      wheel(s,-10.3,34+65*i,clock)
+    if(d<106){
+      v.c.save();v.c.globalAlpha=Math.min(1,(106-d)/13)
+      wheel(s,-10.8,34+65*i,clock)
       v.c.restore()
     }
-    carousel(s,8.65,16+65*i,clock)
+    const section=(i%5+5)%5
+    carousel(s,[8.65,11.4,9.8,13.7,8.7][section],34+65*i-[18,-5,6,-8,13][section],clock)
   }
   for(let j of s.order(11,6,63)){
     let z=6+11*j
     for(let side of [-1,1]){
       let x=4.08*side
-      if((j%3+3)%3===(side<0?0:2))s.billboard(side*6.95,z,0,6.7,6.9,s.map('tree'+side,()=>foliage(side,s.era)))
+      if((j%3+3)%3===(side<0?0:2))s.billboard(side*6.95,z,0,6.7+(s.gentle?0:.091*Math.cos(t*1.27+j)),6.9,s.map('tree'+side,()=>foliage(side,s.era)))
       v.tube([x,0,z],[x,4.72,z],.128,'#100e22')
       v.tube([x,.08,z],[x,.65,z],.29,'#151025')
       v.tube([x,2.97,z],[x*.87,2.97,z],.11,'#0d0c20')
@@ -170,7 +173,7 @@ export function park(s,t){
         v.tube([x,.74,u],[x,.74,u+2.2],.087,'#6a5249')
       }
     }
-    if(j%2!==0){
+    if(parkLamp(j)){
       let point=k=>[(k-10)*.41,3.92+.008*(k-10)**2,z]
       for(let k=0;k<20;k++){
         v.tube(point(k),point(k+1),.025,'#17182d')
@@ -181,9 +184,18 @@ export function park(s,t){
       }
     }
     if((j%6+6)%6===1){
-      s.billboard(-5.6,z-.05,1.89,3.6,.83,s.banner('어린이대공원','#77303d','#ffdf91',61))
-      s.billboard(-5.6,z-.05,0,3.54,1.91,s.store(2))
-      if(s.era===0){
+      const kind=stallType(j)
+      if(kind===1||kind===4){
+        for(const side of [-1,1]){
+          for(const end of [-.81,.81])v.tube([side*3.48,0,z+end],[side*3.48,.49,z+end],.11,'#181c28')
+          v.slab(.49,side*3.17,side*3.72,z-1.14,z+1.14,'#865341')
+          for(let k=0;k<3;k++)v.panel(side*3.7,.53+.13*k,.64+.13*k,z-1.14,z+1.14,'#7a4536')
+        }
+        continue
+      }
+      s.billboard(-5.6,z-.05,1.89,3.6,.83,s.banner(stallNames[kind],'#77303d','#ffdf91',61))
+      s.billboard(-5.6,z-.05,0,3.54,1.91,s.store(kind===0?2:kind===2?0:1))
+      if(s.era===0&&!kind){
         s.billboard(-5.6,z-.09,.18,2.81,.51,s.banner('2000. 05. 05    어린이날','#7d2221','#ffebb8',44))
         v.glow(-5.6,1.03,z-.12,2.8,'#ffad58',.49)
       }

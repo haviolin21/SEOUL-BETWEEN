@@ -1,3 +1,4 @@
+import {penumbra,railLight} from './discovery.js'
 import {stillness} from './precursors.js'
 import {planet2d} from './orbit.js'
 import {CAR,CARS,stops} from './sequence.js'
@@ -172,6 +173,14 @@ export class Bridge {
         if(Math.abs(z-v.z)<36){
           v.tube([x,.1,z],[x+(l?.07:-.07),.67,z],.033,'#4c515e')
           v.disk(x,.92,z,.026,'#d6ac89')
+          if(Math.abs(z-v.z)<14){
+            const rust=rand(z*53+913)
+            for(let k=0;k<6;k++){
+              const a=h*.55+rust()*.44,b=z+rust()*2.83
+              v.tube([x,a,z],[x,a+.025+rust()*.11,z],.099,'#9f592d78')
+              v.tube([x,h,b],[x,h,b+.027+rust()*.124],.098,'#774421b3')
+            }
+          }
           if(l)for(let j=1;j<6;j++)v.tube([x,.2,z+j*.5],[x,.9,z+j*.5],.025,'#233246')
         }
       }
@@ -233,6 +242,8 @@ export class Bridge {
       this.sky.uniforms.still.value=still
       try{
         this.structure??=new Viaduct(this)
+        this.structure.uniforms.sway.value=p.gentle?0:1
+        this.structure.uniforms.omen.value=p.gentle?0:this.era===3?1-clamp(((p.since??8)-4)/4,0,1):still
         this.structure.render(this,v,t,train,p.economy)
       }catch(err){
         console.warn('Switching to 2D renderer',err)
@@ -257,6 +268,11 @@ export class Bridge {
       blend.addColorStop(0,'#03183400');blend.addColorStop(1,'#03183442')
       c.fillStyle=blend;c.fillRect(0,edge-.12*v.f,v.w,.12*v.f)
       c.fillStyle=shade;c.fillRect(0,edge,v.w,v.h)
+    }
+    if(!p.gentle){
+      const reflection=this.era===3?1-clamp(((p.since??8)-4)/4,0,1):still
+      if(reflection)railLight(v,reflection,this.sky.gl?1.21:1.06)
+      if(p.discovery?.level)penumbra(v,p)
     }
     if(active)this.trace(t)
     let g=c.createRadialGradient(v.w*.47,v.h*.45,v.h*.14,v.w*.5,v.h*.5,Math.max(v.w*.69,v.h*.78))

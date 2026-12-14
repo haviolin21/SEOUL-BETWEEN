@@ -1,3 +1,4 @@
+import {weather} from './weathering.js'
 import {canvas,gradient,rand,halo,years} from './horizon.js'
 function rounded(c,x,y,w,h,d,col){
   c.beginPath();c.roundRect(x,y,w,h,d);c.fillStyle=col;c.fill()
@@ -141,5 +142,6 @@ export function deckMap(assets,era){
     c.fillStyle=r()<.6?'#16161646':'#42382928'
     c.fillRect(x,y,r()*4+1,r()*7+1)
   }
+  weather(c,768,2048,0)
   return p
 }

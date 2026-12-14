@@ -1,3 +1,5 @@
+import {patina,weather,platformBoard} from './weathering.js'
+import {ascent,lastLight,sweep,updraft} from './discovery.js'
 import {submerged,brine,headlight,platform} from './depths.js'
 import {driftTicket,petals,detail} from './details.js'
 import {relightPark,risingRain} from './precursors.js'
@@ -77,6 +79,21 @@ function facade(i,place,era,{concrete:wall,windows}){
     text(title,435,86,74,era===3?'#74837c':glow)
     c.shadowBlur=0
     box(0,114,w,6,'#0d1623')
+    patina(c,w,112,235+i)
+    if(town){
+      // Narrow frames, rubber seals, brushed steel kick plates and old stickers.
+      for(const x of [5,268,604,850]){
+        box(x,122,12,408,'#131725');box(x+1,122,2,408,'#ab987c')
+        box(x+6,122,3,408,'#ffffff23')
+      }
+      box(4,499,853,31,'#2c3540c7');box(7,501,849,3,'#b9ad9480')
+      const px=i%2?619:207
+      box(px,245,49,75,'#eddfbdac')
+      box(px+3,248,43,15,'#842d2a')
+      text(i%2?'정기 휴무':'출장 중',px+24,259,9)
+      for(let k=0;k<5;k++)box(px+6,270+k*8,14+r()*22,2,'#301f25a6')
+      for(let k=0;k<75;k++)box(12+r()*830,125+r()*314,.6+r()*1.8,10+r()*72,'#a5daf41c')
+    }
     if(era===3)box(0,0,w,530,'#0c1a23af')
     for(let j=0;j<8000;j++)box(r()*870,r()*530,r()*3,1,'#03041012')
   })
@@ -90,6 +107,7 @@ function neonSign(label,col,off){
     for(let j=0;j<label.length;j++)text(label[j],96,45+644/label.length*(j+.5)+53,134,off?'#4c5053':col)
     c.shadowBlur=0
     for(let y=0;y<730;y+=4)box(7,y,176,1,'#00000016')
+    patina(c,192,734,label.charCodeAt(0))
   })
 }
 function coach(i,era,cabins){
@@ -159,6 +177,7 @@ export class Night {
         s.strokeStyle='#130f2280';s.strokeRect(x-(y%64?.5:32),y,65,32)
       }
     }
+    weather(s,512,512,id)
     this.ground=surface
   }
   map(key,make){
@@ -254,7 +273,8 @@ export class Night {
       let y=top-j*rowScale;if(y<1)break
       let a=Math.sin(j*67.1+t*.8)*Math.sin(j*1.17)*.5+.5
       r.globalAlpha=amount*(.48+a*.52)*Math.min(1,j/68)*Math.min(1,(y-1)/Math.max(4,top*.19))
-      const shift=Math.cos(j*3.+a)*a*2.6+fold*rip.width*.003*Math.sin(j*.036+t*2)
+      const wave=Math.sin(.058*j+t*1.37)*Math.cos(.147*j-t*.93)
+      const shift=(Math.cos(j*3.+a)*a+wave*.64)*2.6+fold*rip.width*.003*Math.sin(j*.036+t*2)
       r.drawImage(el,0,y,el.width,interval,shift,(j-1)/interval,rip.width,1.08)
     }
     c.drawImage(rip,0,top,w,h-top)
@@ -300,12 +320,17 @@ export class Night {
       const elapsed=this.era===1&&j===0?Math.max(0,t-.52)*1.78:0
       let x=(night?10.8:4.84)+Math.min(4,.21*elapsed*elapsed),z=9+j*13-.87*elapsed*elapsed
       const u=clamp(since/5,0,1)
-      let lift=night?1.05+2.77*u*u*(3-2*u)+Math.abs(j%4)*1.68+.42*Math.sin(since*.52+j*3.89):0
+      let lift=night?.51+1.06*u*u*(3-2*u)+Math.abs(j%4)*.83+.42*Math.sin(since*.52+j*3.89):0
       if(night&&this.hero){
         if(j===0){
           if(Math.abs(this.hero.z-v.z)>76)continue
           x=this.hero.x;z=this.hero.z;lift=this.hero.lift
-        }else if(Math.abs(z-this.immersionZ)<22)continue
+        }else{
+          const rise=ascent(this.discovery,z)
+          if(Math.abs(z-this.immersionZ)<22&&!rise)continue
+          lift+=rise*6.6;x-=rise*5.42
+          if(rise>0)for(const k of [-1,1])v.glow(x+k*1.23,lift+.84,z-.16,1.98,'#60ecff',rise*.64)
+        }
       }
       const side=coachSide(this,i),near=Math.abs(z-v.z)<22
       if(night){
@@ -365,7 +390,7 @@ export class Night {
       if(j%6===1){
         for(let x of [-2.83,1.03])v.tube([x,5.15,z],[x,4.5,z],.052,'#050d16')
         this.billboard(-.86,z,3.58,4.8,1.08,this.banner('동서울종합터미널','#124553','#ffefb8',57))
-        this.billboard(-.86,z,2.85,4.8,.73,this.banner(night?'운 행 종 료':j!==1?'대합실   ·   타는 곳':this.era===0?'23:50    속초   출발    1번':'23:50    속초   막차    1번','#0a1420',this.tint,41))
+        this.billboard(-.86,z,2.85,4.8,.73,this.banner(night?platformBoard(j):j!==1?'대합실   ·   타는 곳':this.era===0?'23:50    속초   출발    1번':'23:50    속초   막차    1번','#0a1420',this.tint,41))
         if(on)v.glow(-.9,3.2,z,2.99,'#ff8e45',.1,.34)
       }
     }
@@ -382,9 +407,12 @@ export class Night {
     const u=this.era===1?p.omen||0:0
     this.omen=u
     if(this.id===1&&this.era===3){
-      this.immersionZ??=v.z
+      // Move the approach farther down the platform for a runner. Keep the
+      // anchor fixed after immersion, so stopping or reversing never tows it.
+      this.immersionZ??=v.z+(p.walking&&!p.gentle?Math.max(0,p.velocity||0)*4.1:0)
       this.hero=submerged(this.immersionZ,p.since??5,p.gentle||!p.story&&!p.walking&&!p.crossing)
     }
+    this.discovery=p.discovery
     this.rideTime=p.rideTime
     if(this.base.sky.gl){
       try{
@@ -434,13 +462,26 @@ export class Night {
       if(u>.38)fireworks(v,2.6*(1-u)/.62,true)
     }
     if(this.id===2&&this.era===0){
-      fireworks(v,p.gentle?1.46:p.since)
+      if(!p.discovery?.level||p.discovery.level<.985){
+        fireworks(v,p.gentle?1.46:p.since,false,p.walking&&!p.gentle,p.discovery?.level||0)
+      }
       if(!p.gentle){
         petals(v,t,false,.79)
         if(p.story||p.walking)driftTicket(this,p)
       }
     }
     if(this.id===1&&this.era===3)brine(v,t,p.gentle||!p.story&&!p.walking&&!p.crossing?6:p.since??6,this.hero,p.economy)
+    if(!this.base.sky.gl){
+      const mist=.5+.5*Math.cos(v.z*.083+this.id*2)
+      c.save();c.globalAlpha=.062+.07*mist
+      const haze=gradient(c,v.cy-.2*v.f,v.cy+.19*v.f,[[0,'#6b95b900'],[.5,this.id===2?'#d68377':'#6996bb'],[1,'#6b95b900']])
+      c.fillStyle=haze;c.fillRect(0,0,v.w,v.h);c.restore()
+    }
+    if(!p.gentle){
+      if(this.id===1&&this.era===3&&p.walking)sweep(v,p)
+      if(this.id===2)lastLight(v,p,!!this.base.sky.gl)
+      if(this.id===3)updraft(v,p)
+    }
     if(active)this.base.trace(t,places[this.id].notes)
     c.fillStyle=gradient(c,0,v.h,[[0,'#040c2052'],[.45,'#02071700'],[1,'#03081c6e']])
     c.fillRect(0,0,v.w,v.h)
