@@ -15,7 +15,7 @@ export function submerged(start,age,gentle=false){
 export function platform(s,v,t,omen){
   if(omen<=0)return
   for(let i=-1;i<=7;i++){
-    const z=2+i*7
+    const z=2+(Math.floor(v.z/7)+i)*7
     const a=ease(.11+(6-i)*.09,.24+(6-i)*.09,omen)
     if(!a)continue
     for(let x of [-3.2,.9]){

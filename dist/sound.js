@@ -4,12 +4,17 @@ import {CAR,CARS,OPENING,ease} from './sequence.js'
 // Behind the listener, the same sound loses high frequencies and level.
 const sources=[[-24,17],[5,12],[8.7,16],[-4.2,21]]
 export function acousticScene(id,yaw,x,z,u,remaining,live=true){
-  const [sx,sz]=sources[id]
-  const angle=Math.atan2(sx-x,sz-z)-yaw
-  const forward=.5+.5*Math.cos(angle),distance=Math.hypot(sx-x,sz-z)
-  const volume=(.55+.45*forward)/Math.sqrt(1+(distance/24)**2)
+  const [sx,sz]=sources[id],period=[90,52,65,52.8][id]
+  // Crossfade between neighbouring sources as each one recedes behind us.
+  const n=Math.max(0,Math.floor((z-sz)/period)),near=sz+n*period
+  const mix=ease(.29,.71,(z-near)/period)
+  const a=Math.atan2(sx-x,near-z)-yaw,b=Math.atan2(sx-x,near+period-z)-yaw
+  const pan=Math.sin(a)*(1-mix)+Math.sin(b)*mix
+  const forward=.5+.5*(Math.cos(a)*(1-mix)+Math.cos(b)*mix)
+  const energy=at=>1/Math.sqrt(1+(Math.hypot(sx-x,at-z)/24)**2)
+  const volume=(.55+.45*forward)*((1-mix)*energy(near)+mix*energy(near+period))
   const damp=id===1?ease(.04,.89,u):0
-  return {pan:.88*Math.sin(angle),volume,highs:1800+forward*10000,
+  return {pan:.88*pan,volume,highs:1800+forward*10000,
     cutoff:16700*Math.exp(-3.81*damp),bed:live?ease(.18,.69,remaining):0}
 }
 // Synthesized soundscape. No external buffers or microphone access.

@@ -300,3 +300,14 @@ body.filming #eraCue::before,body.filming #eraCue::after{
   content:"";display:inline-block;width:1.4em;margin:0 .5em;
   border-top:1px solid #fff0cf8c;vertical-align:middle
 }
+
+/* Keep the walking distance and location on a single line in portrait. */
+#distance{white-space:nowrap}
+@media(max-width:420px){
+  .playing .where{gap:9px;font-size:12px;letter-spacing:0}
+  .playing .where span{gap:5px}
+  .playing .where svg{width:15px}
+}
+@media(max-width:349px){
+  .playing .where i,.playing .where span:nth-child(3){display:none}
+}

@@ -255,7 +255,7 @@ export const nocturne=`
       col+=vec3(.32,.126,.031)*wake*reach;
     }
     if(terminal && omen>0.){
-      float cutoff=.11+(6.-floor((z-1.4)/7.))*.09;
+      float cutoff=.11+(6.+floor(-cameraPosition.z/7.)-floor((z-1.4)/7.))*.09;
       col*=1.-smoothstep(cutoff,cutoff+.12,omen)*(style>4.5?.98:.49);
       col*=mix(vec3(1.),vec3(.47,.93,1.24),smoothstep(.05,.96,omen));
       float caustic=abs(.5*sin(z*1.4+clock*2.+x)+.5*cos(x*2.5+clock+y));

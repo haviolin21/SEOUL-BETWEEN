@@ -19,9 +19,9 @@ export function alley(s,t){
   const {v,on,era}=s
   let blue=era===2
   for(let side of [-1,1]){
-    const end=v.fold?v.z+10+v.turnDistance:360
-    v.slab(.02,side*3.1,side*4.55,-110,end,'#16283a')
-    v.slab(.026,side*3.09,side*3.13,-110,end,'#9c754d')
+    const end=v.fold?v.z+10+v.turnDistance:v.z+360
+    v.slab(.02,side*3.1,side*4.55,v.z-110,end,'#16283a')
+    v.slab(.026,side*3.09,side*3.13,v.z-110,end,'#9c754d')
   }
   if(v.fold)for(let z=Math.floor(v.z)+86;z>=v.z+8;z--){
     const height=.052,depth=Math.max(0,z-v.z-10-v.turnDistance)

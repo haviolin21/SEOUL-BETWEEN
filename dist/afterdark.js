@@ -1,6 +1,7 @@
 import {headlight} from './depths.js'
 import {detail} from './details.js'
 import {firelight} from './reveals.js'
+import {offsetNear} from './route.js'
 import * as T from './vendor/three.module.min.js'
 import {Batch,Stage} from './mesh.js'
 import {grow,tree} from './viaduct.js'
@@ -387,12 +388,16 @@ export class AfterDark extends Stage{
     floor.finish()
     this.fx=s.fx=[];this.rides=[];this.blocks=[];this.coaches=[]
     let l=[0,7,11,6.6][s.id],offset=[0,2,6,2.85][s.id]
-    const build=(z,fn)=>{
+    // Keep one bounded pool per type, including the light sprites attached
+    // to each building. Never clone or allocate geometry during a walk.
+    const sections=[0,56,30,48][s.id]
+    this.streetPeriod=sections*l
+    const build=(z,fn,period=this.streetPeriod)=>{
       const group=new T.Group(),b=new Batch(this,group)
-      this.scene.add(group);this.blocks.push({z,group})
+      this.scene.add(group);this.blocks.push({z,group,period,moving:period===0})
       fn(b);b.finish()
     }
-    for(let i=-11;i<Math.ceil(260/l);i++){
+    for(let i=-11;i<sections-11;i++){
       const z=l*i+offset
       build(z+l*.5,b=>{
         if(s.id===1)terminal(s,b,z,i)
@@ -402,7 +407,7 @@ export class AfterDark extends Stage{
     }
     if(s.id===1){
       for(let i=-6;i<=20;i++){
-        const z=9+i*13-(i<0?13:0)
+        const z=9+i*13
         build(z+5,b=>{
           if(s.era===3){
             // Local pivot at axle height, so rotation does not depend on the bay number.
@@ -414,10 +419,10 @@ export class AfterDark extends Stage{
             if(i===0)this.bus=b.parent
             bus(s,b,4.95,z,wrap(i,5))
           }
-        })
+        },i===0?0:27*13)
       }
     }
-    if(s.id===2)for(let i=-1;i<4;i++)build(22+65*i,b=>this.rides.push(rides(this,b,34+i*65,s)))
+    if(s.id===2)for(let i=-1;i<4;i++)build(22+65*i,b=>this.rides.push(rides(this,b,34+i*65,s)),5*65)
     if(this.wild)for(let i=-4;i<15;i++){
       let z=i*18,r=rand(842+i*67)
       build(z+9,b=>{
@@ -428,7 +433,7 @@ export class AfterDark extends Stage{
           if(s.id!==1)b.side(spray(0,'vine'),k*3.77,1.56,z+5,3.58,2.65,3)
           else if(k<0)b.side(spray(0,'vine'),-4.82,2.47,z+4.5,4.1,2.83,3)
         }
-      })
+      },19*18)
     }
     // Frustum tests in the straight street would discard the overhead blocks
     // before the vertex shader can curl them back into view.
@@ -445,12 +450,13 @@ export class AfterDark extends Stage{
     for(const {coach,i,z} of this.coaches){
       if(i===0&&s.hero){
         const {x,z,lift}=s.hero
+        coach.visible=Math.abs(v.z-z)<96
         coach.position.set(x,lift,-z-5.4)
         const clock=p.gentle?0:t
         coach.rotation.set(.009*Math.sin(clock),.012*Math.cos(clock*.36),-.04*Math.sin(.51*clock))
         continue
       }
-      coach.visible=Math.abs(v.z-z)>22
+      coach.visible=Math.abs((s.immersionZ??v.z)-(z+offsetNear(z+5,v.z,27*13)))>22
       const q=t*.52+i*3.89,progress=Math.min(1,(p.since??5)/5)
       const ascent=progress*progress*(3-2*progress)
       coach.position.set(11.25+1.19*Math.sin(q*.51),1.05+2.77*ascent+.42*Math.sin(q)+Math.abs(i%4)*2.5,-z-5.4)
@@ -468,8 +474,11 @@ export class AfterDark extends Stage{
       for(const child of hub.children)if(child.isGroup)child.rotation.z=-hub.rotation.z
     }
     this.draw(s.base.sky,v,t,0,p.economy)
-    for(let f of this.fx)if(Math.abs(v.z-f[2])<(s.id===3&&s.era===2?72:39)){
-      if(s.id===1&&p.omen>(.11+(6-(f[2]-4.9)/7)*.09))continue
+    for(const light of this.fx){
+      const z=light[2]+offsetNear(light[2],v.z,this.streetPeriod)
+      if(Math.abs(v.z-z)>=(s.id===3&&s.era===2?72:39))continue
+      const f=z===light[2]?light:[light[0],light[1],z,...light.slice(3)]
+      if(s.id===1&&p.omen>(.11+(6+Math.floor(v.z/7)-(z-4.9)/7)*.09))continue
       if(s.id===3&&(s.era===2||p.fold<1)&&f[2]>edge){
         const a=Math.min(Math.PI,(f[2]-edge)/15)
         v.glow(f[0],15-(15-f[1])*Math.cos(a),edge+(15-f[1])*Math.sin(a)-Math.max(0,f[2]-edge-Math.PI*15),...f.slice(3))
@@ -480,12 +489,14 @@ export class AfterDark extends Stage{
       for(let k of [-1,1])headlight(v,4.95+this.bus.position.x+k*(lamps?1.21:.9),lamps?.84:.72,9-this.bus.position.z,.88,false)
     }
     if(s.id===2&&this.era===0){
-      for(let i=0;i<96;i++){
+      for(let j=Math.floor((v.z-34)/65);j<=Math.floor((v.z-34)/65)+1;j++)for(let i=0;i<96;i++){
         let a=i*tau/96+(p.rideTime??t)*.058
-        v.glow(-10.8+7.8*Math.cos(a),9.2+7.8*Math.sin(a),33.31,.83,i%4?'#ffca6b':'#ff6659',.57)
+        v.glow(-10.8+7.8*Math.cos(a),9.2+7.8*Math.sin(a),33.31+65*j,.83,i%4?'#ffca6b':'#ff6659',.57)
       }
     }
-    if(s.id===2||this.wild)for(let [x,y,z] of this.motes)if(Math.abs(z-v.z)<22){
+    if(s.id===2||this.wild)for(let [x,y,z] of this.motes){
+      z+=offsetNear(z,v.z,this.motes.length*1.42)
+      if(Math.abs(z-v.z)>=22)continue
       v.glow(x+.29*Math.cos(t+z),y+.21*Math.sin(t+z),z,.097,'#ffeb98',.52+.33*Math.sin(t*.83+z))
     }
   }

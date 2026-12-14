@@ -286,10 +286,11 @@ export class Viaduct extends Stage{
     let spans=[segment(this,true,0),segment(this,false,1),segment(this,false,2)]
     for(let i=-6;i<=15;i++){
       let grp=spans[(i+30)%5===0?0:1+Math.abs(i%2)].clone()
-      grp.position.z=-18*i;this.scene.add(grp);this.blocks.push({group:grp,z:18*i+9})
+      grp.position.z=-18*i;this.scene.add(grp);this.blocks.push({group:grp,z:18*i+9,base:-18*i,period:22*18})
     }
     // Far spans continue into the haze beyond the detailed close meshes.
-    let remote=new Batch(this)
+    this.remote=new T.Group();this.scene.add(this.remote)
+    let remote=new Batch(this,this.remote)
     for(const x of [L,R])remote.box(x,.16,80,.22,.18,498,'#727771')
     remote.box(5.7,.5,80,5.3,1.32,498,'#68686a')
     remote.finish()
@@ -301,7 +302,7 @@ export class Viaduct extends Stage{
     this.ferries.forEach((h,i)=>h.position.set(-246+(t*4.1+i*82+156)%225,.07*Math.sin(t+i),-98-i*62))
     this.draw(bridge.sky,v,t,head,economy)
     if(this.wild){
-      for(let i=0;i<138;i++){
+      for(let i=Math.floor(v.z/1.54)-12;i<=Math.floor(v.z/1.54)+12;i++){
         const z=i*1.54
         if(Math.abs(z-v.z)<18)
           v.glow(2.88*Math.sin(74*i)+.25*Math.cos(t*.57+i),1.63+1.41*Math.sin(138*i+t*.28),z,.047,'#fff4bc',.64)
@@ -309,7 +310,7 @@ export class Viaduct extends Stage{
       return
     }
     const lit=bridge.lit
-    for(let i=-5;i<16;i++){
+    for(let i=Math.floor(v.z/18)-5;i<=Math.floor(v.z/18)+5;i++){
       let z=10.7+i*18
       if(Math.abs(z-v.z)>66)continue
       v.glow(1.22,5.17,z,1.1,lit,.35)

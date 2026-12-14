@@ -108,6 +108,13 @@ export function fireworks(v,t,reverse=false){
   for(const [time,x,y,z,size,color] of bursts){
     const age=(t-time+60)%6
     if(age>2.65||reverse&&time!==0)continue
+    // Anchor a burst when it opens. Walking past a wheel must never
+    // teleport a firework that is already visible.
+    const slot=Math.floor((t-time+60)/6)
+    const sites=v.burstSites??=new Map()
+    const previous=sites.get(time)
+    const shift=previous?.slot===slot&&previous.reverse===reverse?previous.shift:65*Math.max(0,Math.ceil((v.z-39)/65))
+    sites.set(time,{slot,reverse,shift})
     const r=rand(535+time*100)
     const strength=Math.sqrt(Math.max(0,1-age/2.65))*(reverse?.94:1)
     v.glow(x,y,z,size*2.18,color,.49*strength)
@@ -116,7 +123,7 @@ export function fireworks(v,t,reverse=false){
     for(let k=0;k<245;k++){
       let theta=r()*tau,cos=2*r()-1,s=Math.sqrt(1-cos*cos)*(.64+.49*r())
       let a=s*Math.cos(theta),b=s*Math.sin(theta),spark=r()
-      const at=u=>v.point(x+a*burst(u),y+b*burst(u)-1.59*u*u,z+cos*burst(u))
+      const at=u=>v.point(x+a*burst(u),y+b*burst(u)-1.59*u*u,z+shift+cos*burst(u))
       let p=at(age)
       if(!p||p[0]<-15||p[0]>v.w+15||p[1]<-15||p[1]>v.h+15)continue
       c.strokeStyle=spark>.77?'#fffce2':color

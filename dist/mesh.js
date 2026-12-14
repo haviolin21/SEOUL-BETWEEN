@@ -1,3 +1,4 @@
+import {offsetNear} from './route.js'
 import * as T from './vendor/three.module.min.js'
 import {vertex,fragment,nocturne} from './light.js'
 
@@ -138,7 +139,17 @@ export class Stage{
     a.district.value=this.district;a.yaw.value=v.yaw;a.focal.value=v.f;a.level.value=v.cy;a.elapsed.value=t;a.res.value=new T.Vector2(v.w,v.h)
     u.clock.value=t;u.head.value=head;u.dims.value.set(w,h);u.level.value=1-v.cy/v.h
     if(this.train&&!this.wild)this.train.position.z=-head
-    for(const s of this.blocks)s.group.visible=Math.abs(s.z-v.z)<(economy?72:96)
+    // Move spans only while they are beyond the fog on both sides. A
+    // full road texture period keeps the paving fixed under the visitor.
+    const tile=this.district===3?12:this.district?504/38:510/31.35
+    const base=Math.floor(v.z/tile)*tile
+    this.deck.position.z=-base
+    if(this.remote)this.remote.position.z=-base
+    for(const s of this.blocks){
+      const shift=s.period?offsetNear(s.z,v.z,s.period):0
+      s.group.position.z=(s.base??0)-shift
+      s.group.visible=s.moving||Math.abs(s.z+shift-v.z)<(economy?72:96)
+    }
     gl.autoClear=false
     this.deck.visible=false
     if(!this.district)this.illuminate(v)

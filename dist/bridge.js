@@ -6,7 +6,7 @@ import {reclaim,waterFilm} from './grove.js'
 import {View} from './space.js'
 import {Atmosphere,canvas,clamp,gradient,halo,rand,tau,years} from './horizon.js'
 import {deckMap,sideTexture,frontTexture} from './surfaces.js'
-const L=-3.55,R=2.55,A=-442,B=610
+const L=-3.55,R=2.55
 const steel='#152333',shade='#0d1927',glint='#a48779'
 export const notes=[
   {at:stops[0],name:'강변의 아침',text:['삐삐에 남은 번호를 수첩에 옮겨 적었다. 공중전화 앞에서 한참을 서 있었다.','처음 10km를 달린 날도 이런 하늘이었다. 다리가 풀릴 때까지 강을 봤다.','첫 수상버스가 떠났다. 물결이 잠잠해진 뒤에도 창문이 지나간 자리에 빛이 남았다.','녹슨 난간에 새 발자국이 있다. 이 다리의 첫 손님은 이제 사람이 아니다.']},
@@ -33,7 +33,7 @@ export class Bridge {
     let v=this.v
     // A distant crossing, traffic and reflections on the far bank
     for(let x=-1080;x<300;x+=40){
-      let z=525
+      let z=v.z+525
       v.tube([x,-9,z],[x,1,z],5,'#343f55')
       v.tube([x,1,z],[x+40,1,z],3,'#32394f');v.tube([x,2,z],[x,9,z],.36,'#44465c')
       if(this.era!==3){
@@ -43,7 +43,7 @@ export class Bridge {
     }
     if(this.era!==3)for(let i=0;i<36;i++){
       let x=-1040+((i*91+t*16)%1220)
-      v.tube([x,3.4,525],[x+4,3.4,525],1.6,'#374053')
+      v.tube([x,3.4,v.z+525],[x+4,3.4,v.z+525],1.6,'#374053')
       v.glow(x,3.5,525,2,i%2?'#ff604e':'#ffddba',.85)
     }
     if(this.era===2){
@@ -60,13 +60,13 @@ export class Bridge {
       }
     }
     for(let i=0;i<8;i++){
-      const x=-100+Math.sin(t*.018+i*.065)*51+i*3,z=146+i*8,y=27+Math.cos(i*1.87)*5+i*.7
+      const x=-100+Math.sin(t*.018+i*.065)*51+i*3,z=v.z+146+i*8,y=27+Math.cos(i*1.87)*5+i*.7
       let a=Math.cos(t*4.2+i)*.6
       v.tube([x-1,y+a,z],[x,y,z],.18,'#27344b');v.tube([x,y,z],[x+1,y+a*.7,z],.16,'#27344b')
     }
   }
   floor(){
-    const v=this.v
+    const v=this.v,A=v.z-442,B=v.z+610
     v.slab(0,L-.15,R+.1,A,B,'#41495a')
     const len=(R-L)*2048/768,origin=Math.floor(v.z/len)
     for(let k=-7;k<=7;k++){
@@ -78,7 +78,7 @@ export class Bridge {
     for(let h of [.21,.55,.89,1.1]){
       v.slab(.003,L+h*4.25,L+h*4.25+.14,A,B,'#1520394d')
     }
-    for(let z=-60;z<280;z+=18){
+    for(let z=Math.floor(v.z/18)*18-96;z<v.z+155;z+=18){
       if(this.era!==3){
         v.glow(1.82,.02,z+4,1.34,this.lit,.19,.27)
         v.glow(1.89,.02,z+4,.28,this.lit,.32,1.6)
@@ -97,7 +97,7 @@ export class Bridge {
     v.panel(R+.32,-1,1.17,A,B,'#283548')
     // Mottled concrete parapet
     const x=R+.31
-    for(let a=-55;a<265;a+=5){
+    for(let a=Math.floor(v.z/5)*5-85;a<v.z+120;a+=5){
       let n=Math.abs(a-v.z)<12?8:2
       v.c.globalAlpha=.31
       v.tex(this.assets.concrete,[x,1.16,a],[x,1.16,a+5],[x,0,a],n,1)
@@ -107,8 +107,8 @@ export class Bridge {
     }
   }
   electric(){
-    const v=this.v
-    for(let z=-114;z<352;z+=24){
+    const v=this.v,A=v.z-442,B=v.z+610
+    for(let z=Math.floor(v.z/24)*24-138;z<v.z+245;z+=24){
       const x=3.18
       v.tube([x,1,z],[x,8.05,z],.17,steel);v.tube([x-.08,1,z],[x-.08,8.05,z],.025,'#8c7b76')
       v.tube([x,7.86,z],[10,7.86,z],.14,steel);v.tube([x,6.4,z],[6.5,7.86,z],.085,steel)
@@ -123,7 +123,7 @@ export class Bridge {
     for(let [x,y] of [[5.32,6.78],[3.3,8],[3.26,7.77],[9,6.78]])v.tube([x,y,A],[x,y,B],.027,steel)
   }
   train(head){
-    const v=this.v,car=CAR,x=3.9,base=1.97,top=5.25
+    const v=this.v,A=v.z-442,B=v.z+610,car=CAR,x=3.9,base=1.97,top=5.25
     v.panel(3.38,1,1.42,A,B,'#26323e')
     for(let i of [0,1])v.tube([4.46+i*1.55,1.45,A],[4.46+i*1.55,1.45,B],.12,'#504b52')
     let list=Array.from({length:CARS},(_,i)=>head+i*car)
@@ -160,11 +160,11 @@ export class Bridge {
     }
   }
   railings(){
-    let v=this.v
+    const v=this.v,A=v.z-442,B=v.z+610
     for(let x of [L,R]){
       const l=x===L,h=l?1.04:1.44
       if(!l)v.panel(x,.19,1.14,A,B,'#0c17283d')
-      for(let z=-105;z<293;z+=3){
+      for(let z=Math.floor(v.z/3)*3-132;z<v.z+132;z+=3){
         if(Math.abs(z-v.z)>130)continue
         v.tube([x,.13,z],[x,h,z],.095,steel)
         v.tube([x-.038,.16,z+.04],[x-.038,h,z+.04],.014,'#ba937b')
@@ -202,7 +202,7 @@ export class Bridge {
         v.glow(x-1.12,top+.18,z,1.28,'#ffca72',.32,.058)
         v.glow(x-1.12,top+.18,z,.37,'#fff3d5',.77)
       }
-      if(z===22||z===112){
+      if((z-22)%90===0){
         v.tube([x,3.6,z],[x-2.5,3.6,z],.072,steel)
         v.tex(this.tag,[x-2.59,4.08,z],[x-.63,4.08,z],[x-2.59,3.46,z],3,1)
       }

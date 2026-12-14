@@ -69,7 +69,7 @@ export function relightPark(v,u,t,gl){
     halo(c,q[0],q[1],r*7.9,color,.63)
     c.fillStyle='#fff4d4';c.beginPath();c.arc(q[0],q[1],r,0,tau);c.fill()
   }
-  for(let i=-1;i<=2;i++){
+  for(let i=Math.floor(v.z/65)-1;i<=Math.floor(v.z/65)+2;i++){
     const z=34+65*i
     if(Math.abs(z-v.z)>56)continue
     for(let j=0;j<96;j++){
@@ -88,7 +88,7 @@ export function relightPark(v,u,t,gl){
       bulb((gl?8.72:8.65)+4.5*Math.cos(a),gl?3.45:3.58,z-18+4.5*Math.sin(a),ease(k,k+.12,u),.085,'#ffab4b')
     }
   }
-  for(let i=-1;i<4;i++)for(let j=0;j<20;j++){
+  for(let i=Math.floor(v.z/22)-2;i<=Math.floor(v.z/22)+2;i++)for(let j=0;j<20;j++){
     const x=(j-10)*.41, z=17+i*22, k=.21+.29*j/20
     if(Math.abs(z-v.z)>34)continue
     bulb(x,(gl?3.74:3.835)+(gl?.005:.008)*(j-10)**2,z,ease(k,k+.06,u),.047,j%4?'#ffa75c':'#ff6761')

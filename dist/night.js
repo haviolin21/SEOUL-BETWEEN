@@ -149,7 +149,7 @@ export class Night {
   }
   set(id,era){
     this.release()
-    this.id=id;this.era=era;this.immersionZ=null;this.hero=null;this.maps.clear()
+    this.id=id;this.era=era;this.immersionZ=null;this.hero=null;this.v.burstSites=null;this.maps.clear()
     this.on=era!==3;this.tint=['#ffac5a','#ffd899','#83fafa','#849f9b'][era]
     const surface=canvas(512,512),s=surface.getContext('2d')
     s.drawImage(this.assets.road,0,0,512,512)
@@ -268,8 +268,8 @@ export class Night {
     const v=this.v,on=this.on
     let night=this.era===3
     const deck='#0e1c2c'
-    for(let x of [1.78,2.05,2.23])v.slab(.02,x,x+.07,-170,370,'#e6a95195')
-    v.slab(5.28,-6.55,2.92,-190,380,'#142335')
+    for(let x of [1.78,2.05,2.23])v.slab(.02,x,x+.07,v.z-170,v.z+370,'#e6a95195')
+    v.slab(5.28,-6.55,2.92,v.z-190,v.z+380,'#142335')
     for(let j of this.order(7,2,55)){
       const z=2+7*j,k=(j%6+6)%6
       this.vertical(-4.94,z,7,4.36,this.store((k+1)%6))
@@ -292,17 +292,20 @@ export class Night {
     }
     if(on)platform(this,v,t,this.omen||0)
     const bays=this.order(13,9,55)
+    if(night&&this.hero&&!bays.includes(0)&&Math.abs(this.hero.z-v.z)<55)bays.push(0)
     // Draw the approaching bus after the moored coaches in the distance.
     if(night&&this.hero)bays.sort((a,b)=>(a===0)-(b===0))
     for(let j of bays){
       const i=((j%5)+5)%5
       const elapsed=this.era===1&&j===0?Math.max(0,t-.52)*1.78:0
-      let x=(night?10.8:4.84)+Math.min(4,.21*elapsed*elapsed),z=9+j*13-(j<0?13:0)-.87*elapsed*elapsed
+      let x=(night?10.8:4.84)+Math.min(4,.21*elapsed*elapsed),z=9+j*13-.87*elapsed*elapsed
       const u=clamp(since/5,0,1)
       let lift=night?1.05+2.77*u*u*(3-2*u)+Math.abs(j%4)*1.68+.42*Math.sin(since*.52+j*3.89):0
       if(night&&this.hero){
-        if(j===0)({x,z,lift}=this.hero)
-        else if(Math.abs(z-v.z)<22)continue
+        if(j===0){
+          if(Math.abs(this.hero.z-v.z)>76)continue
+          x=this.hero.x;z=this.hero.z;lift=this.hero.lift
+        }else if(Math.abs(z-this.immersionZ)<22)continue
       }
       const side=coachSide(this,i),near=Math.abs(z-v.z)<22
       if(night){
@@ -355,7 +358,7 @@ export class Night {
       v.tube([2.27,.04,z],[2.27,.82,z],.35,'#19212b')
       v.tube([2.27,.68,z],[2.27,.97,z],.35,'#d39247')
       v.tube([2.24,4.16,z],[.85,5.22,z],.175,deck)
-      if(j!==0)this.billboard(2.22,z,2.59,.84,.84,this.map('bay'+j,()=>paint(170,170,(c,text,box)=>{
+      if(j!==0)this.billboard(2.22,z,2.59,.84,.84,this.map('bay'+(j%28),()=>paint(170,170,(c,text,box)=>{
         box(0,0,170,170,'#132b47');box(5,5,160,160,'#e3aa5a')
         text(String(((j%28+27)%28)+1).padStart(2,'0'),85,129,115,'#1a2432')
       })))

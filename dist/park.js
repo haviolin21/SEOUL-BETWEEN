@@ -129,8 +129,8 @@ export function park(s,t){
   const {v,on,tint}=s
   const clock=on?s.rideTime??t:0
   for(let side of [-1,1]){
-    v.slab(.02,4*side,45*side,-160,385,'#0c1724')
-    v.slab(.035,4*side,3.77*side,-160,385,'#948380')
+    v.slab(.02,4*side,45*side,v.z-160,v.z+385,'#0c1724')
+    v.slab(.035,4*side,3.77*side,v.z-160,v.z+385,'#948380')
   }
   for(const i of s.order(8,0,85)){
     let z=i*8
@@ -192,7 +192,7 @@ export function park(s,t){
   const r=rand(112)
   for(let i=0;i<84;i++){
     const x=(i%2?1:-1)*(2.1+r()*4)+.3*Math.sin(t*.7+i),y=.25+r()*2.5+.25*Math.sin(i+t)
-    const z=r()*42+Math.floor(v.z/18)*18-9
+    const origin=r()*42-9,z=origin+42*Math.round((v.z-origin)/42)
     v.glow(x,y,z,.135,'#fff271',.65+.28*Math.sin(t+i))
   }
 }

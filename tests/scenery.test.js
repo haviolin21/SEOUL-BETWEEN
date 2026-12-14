@@ -25,6 +25,7 @@ test('All four walks build finite geometry at all four dates and restore the dis
       const n=new Night(base)
       if(i)n.set(i,era)
       const scene=i?new AfterDark(n):new Viaduct(base)
+      const childCount=scene.scene.children.length
       const geometries=new Set()
       scene.scene.traverse(o=>{if(o.geometry)geometries.add(o.geometry)})
       assert.ok(geometries.size>3)
@@ -35,11 +36,17 @@ test('All four walks build finite geometry at all four dates and restore the dis
         assert.equal(g.attributes.position.count,g.attributes.uv.count)
         assert.equal(g.index.count%3,0)
       }
-      for(let z of [0,81,180]){
+      for(let z of [0,31.99,32.01,81,180,370,1048,5020,0]){
         v.aim(-.8,1.62,z,z===180?Math.PI:0,.04,390,844)
         scene.draw(sky,v,z,8-z,false)
         assert.equal(target.at(-1),null)
         assert.equal(scene.deck.visible,true)
+        const spans=scene.blocks.filter(s=>s.period&&s.group.visible)
+        assert.ok(spans.length>6)
+        const centers=spans.map(s=>s.z+(s.base??0)-s.group.position.z)
+        assert.ok(centers.some(c=>c<z-55)&&centers.some(c=>c>z+55))
+        assert.ok(Math.abs(-scene.deck.position.z-z)<17)
+        assert.equal(scene.scene.children.length,childCount)
         if(!i&&era===3)assert.equal(scene.train.position.z,-22)
       }
       scene.dispose()

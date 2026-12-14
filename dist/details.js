@@ -70,7 +70,8 @@ export function petals(v,t,rewind,amount){
     const speed=.43+.8*rng(),h=(30+rng()*8+speed*t)%8
     const d=rewind?h:8-h
     const a=t*1.6+i*3.6
-    const x=rng()*12-6+.84*Math.cos(a*.5),z=rng()*38+1
+    const x=rng()*12-6+.84*Math.cos(a*.5),origin=rng()*38+1
+    const z=origin+38*Math.round((v.z+5-origin)/38)
     const q=v.point(x,.09+d,z)
     if(!q||q[2]<.67||q[0]<-25||q[0]>v.w+25||q[1]<-20||q[1]>v.h+20)continue
     const size=Math.min(17,.031*v.f/q[2])
