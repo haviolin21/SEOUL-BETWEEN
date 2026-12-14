@@ -1,3 +1,5 @@
+import {dusk,splitSky,surfaceWave} from './riverlight.js'
+import {ease} from './sequence.js'
 import {penumbra,railLight} from './discovery.js'
 import {stillness} from './precursors.js'
 import {planet2d} from './orbit.js'
@@ -19,8 +21,17 @@ export class Bridge {
     this.v=new View(context);this.sky=new Atmosphere(assets.sky,assets.daybreak);this.assets=assets
     this.setYear(1)
   }
-  setYear(i){
-    this.structure?.dispose();this.structure=null
+  releasePast(){
+    this.past?.structure?.dispose()
+    this.past=null
+  }
+  setYear(i,stopped=null){
+    this.releasePast()
+    if(stopped!=null){
+      this.past={structure:this.structure,deck:this.deck,side:this.side,front:this.front}
+    }else this.structure?.dispose()
+    this.relic=stopped
+    this.structure=null
     this.era=i;this.sky.set(i)
     this.deck=deckMap(this.assets,i);this.side=sideTexture(i,this.assets.carriage);this.front=frontTexture(i,this.assets.cabins)
     this.lit=i===2?'#83fcff':'#ffad58'
@@ -75,6 +86,23 @@ export class Bridge {
       const a=dist<15?8:dist<36?3:1, b=dist<15?19:dist<36?7:2
       v.tex(this.deck,[L,0,z+len],[R,0,z+len],[L,0,z],a,b)
     }
+    if(this.past&&this.event?.radius>0){
+      // Reproject the original paving inside the retreating boundary.
+      const radius=this.event.radius
+      const near=Math.floor((v.z-radius)/len),far=Math.floor((v.z+radius)/len)
+      for(let k=near;k<=far;k++){
+        const a=Math.max(k*len,v.z-radius),b=Math.min((k+1)*len,v.z+radius)
+        if(a>=b)continue
+        const points=[[L,0,a],[R,0,a],[R,0,b],[L,0,b]]
+        const poly=v.clip(points.map(p=>v.vertex(...p)))
+        if(!poly.length)continue
+        const c=v.c
+        c.save();c.beginPath();for(const q of poly)c.lineTo(q[0],q[1]);c.closePath();c.clip()
+        const z=k*len
+        v.tex(this.past.deck,[L,0,z+len],[R,0,z+len],[L,0,z],6,13)
+        c.restore()
+      }
+    }
     // Faint specular ribbons on damp asphalt, and the shadows cast by rail uprights
     for(let h of [.21,.55,.89,1.1]){
       v.slab(.003,L+h*4.25,L+h*4.25+.14,A,B,'#1520394d')
@@ -117,6 +145,11 @@ export class Bridge {
       for(let i=0;i<4;i++)v.tube([5.22,7.63-i*.12,z],[5.42,7.63-i*.12,z],.07,'#202a33')
       for(let j=0;j<4;j++){
         let a=z+j*6,y=7.69-.48*Math.sin(j*Math.PI/4),y2=7.69-.48*Math.sin((j+1)*Math.PI/4)
+        if(this.event){
+          const s=this.event
+          const bow=(.38*s.pull+.22*s.shock)*Math.sin(j*Math.PI/4)
+          y+=bow;y2+=(.38*s.pull+.22*s.shock)*Math.sin((j+1)*Math.PI/4)
+        }
         v.tube([5.32,y,a],[5.32,y2,a+6],.022,'#1f263b')
         v.tube([5.32,y,a],[5.32,6.78,a],.016,'#303548')
       }
@@ -145,10 +178,23 @@ export class Bridge {
         for(let side of [-1,1])v.tube([x+.07,1.7,u],[x+.07,1.97,u+.41*side],.065,'#424451')
       }
       v.tex(this.side,[x,top,a],[x,top,b],[x,base,a],n,2)
+      if(this.past&&this.event){
+        const f=this.event.radius
+        const left=Math.max(a,v.z-f),right=Math.min(b,v.z+f)
+        if(right>left){
+          const c=v.c,pts=[[x,top,left],[x,top,right],[x,base,right],[x,base,left]]
+          const poly=v.clip(pts.map(p=>v.vertex(...p)))
+          if(poly.length){
+            c.save();c.beginPath();for(const q of poly)c.lineTo(q[0],q[1]);c.closePath();c.clip()
+            v.tex(this.past.side,[x,top,a],[x,top,b],[x,base,a],n,2)
+            c.restore()
+          }
+        }
+      }
       v.tube([x,top,a],[x,top,b],.051,'#f2beb0')
       v.tube([x,1.94,a],[x,1.94,b],.14,'#131a27')
       if(z===head&&v.z<z){
-        v.tex(this.front,[x-.03,top+.07,z],[x+3.08,top+.07,z],[x-.03,1.58,z],5,3)
+        v.tex(this.past&&Math.abs(z-v.z)<this.event?.radius?this.past.front:this.front,[x-.03,top+.07,z],[x+3.08,top+.07,z],[x-.03,1.58,z],5,3)
         const beam=this.era===1&&this.assets.cabins?2.86:2.62
         if(this.era!==3)for(let j of [.46,2.57]){
           v.glow(x+j,beam,z-.04,2.12,'#ffba60',.5)
@@ -186,8 +232,22 @@ export class Bridge {
       }
       for(let y of (l?[.24,.54,.86,h]:[.23,.58,.94,1.23,h])){
         let size=y===h?.091:.041
-        v.tube([x,y,A],[x,y,B],size,shade)
-        v.tube([x,y+.42*size,A],[x,y+.42*size,B],size*.22,l?'#ada096':'#d3a684')
+        const point=z=>{
+          const dy=this.event?.shock||0
+          return [x+.052*dy*Math.sin(z*1.12),y+.031*dy*Math.sin(z*1.43),z]
+        }
+        const span=(a,b)=>{
+          const p=point(a),q=point(b)
+          v.tube(p,q,size,shade)
+          p[1]+=.42*size;q[1]+=.42*size
+          v.tube(p,q,size*.22,l?'#ada096':'#d3a684')
+        }
+        if(Math.abs(this.event?.shock||0)>.009){
+          const k=Math.floor(v.z)
+          span(A,k-26)
+          for(let i=k-26;i<k+26;i++)span(i,i+1)
+          span(k+26,B)
+        }else span(A,B)
       }
     }
   }
@@ -232,19 +292,25 @@ export class Bridge {
       }
     }
   }
-  wild(t,night=false){reclaim(this.v,t,night)}
+  wild(t,night=false){reclaim(this.v,t,night,night?0:this.event?.radius||0)}
   render(p,t,train,active){
     const v=this.v,c=v.c
     v.economy=p.economy
     v.aim(p.x,p.y,p.z,p.yaw,p.tilt,p.w,p.h)
-    const still=this.sky.still=this.era===1?stillness(p.omen||0):0
+    const s=this.event=p.tide
+    if(this.past&&(!s||s.radius<=0))this.releasePast()
+    const still=this.sky.still=s?.still??(this.era===1?stillness(p.omen||0):0)
+    const reflected=s?Math.max(s.still*.72,s.pull):this.era===3&&this.relic==null?1-clamp(((p.since??8)-4)/4,0,1):still
     if(this.sky.gl){
-      this.sky.uniforms.still.value=still
+      const u=this.sky.uniforms
+      u.still.value=still
+      u.body.value.set(s?.open??(this.era===3?1:0),s?.bearing??-.922,s?.height??.254,s?.planet??1)
+      u.eclipse.value.set(s?.sun||0,s?.flare||0,s?.pull||0,s?.t||0)
       try{
         this.structure??=new Viaduct(this)
         this.structure.uniforms.sway.value=p.gentle?0:1
-        this.structure.uniforms.omen.value=p.gentle?0:this.era===3?1-clamp(((p.since??8)-4)/4,0,1):still
-        this.structure.render(this,v,t,train,p.economy)
+        this.structure.uniforms.omen.value=p.gentle?0:reflected
+        this.structure.render(this,v,t,train,p.economy,s,this.past?.structure)
       }catch(err){
         console.warn('Switching to 2D renderer',err)
         this.sky.gl=null
@@ -252,14 +318,27 @@ export class Bridge {
     }
     if(!this.sky.gl){
       this.sky.render(c,v,t)
-      if(still>0||this.era===3)planet2d(v,t,still)
-      this.river(t);this.floor();this.train(this.era===3?22:train);this.electric()
+      if(s?.sun)dusk(v,s)
+      if(s?.open)planet2d(v,t,0,s)
+      else if(still>0||this.era===3)planet2d(v,t,still)
+      if(s)splitSky(v,s)
+      this.river(s?t-s.t*Math.min(1,s.still):t)
+      this.floor();this.train(this.era===3?this.relic??22:train);this.electric()
       this.railings();this.lamps()
-      if(this.era===3){this.wild(t);waterFilm(v,t,L,R,.59)}
+      if(this.era===3){
+        this.wild(t)
+        waterFilm(v,t,L,R,.59,s?.radius)
+      }
+      if(s?.sun){
+        const shade=c.createLinearGradient(0,v.cy-v.f*.31,0,v.cy+v.f*.26)
+        shade.addColorStop(0,'#01102b00');shade.addColorStop(.58,'#03122e44');shade.addColorStop(1,'#03122ebf')
+        c.save();c.globalAlpha=s.sun;c.fillStyle=shade;c.fillRect(0,0,v.w,v.h);c.restore()
+      }
     }
+    if(s)surfaceWave(v,s)
     if(this.era===3){
       // The umbra sweeps from the opposite bank to the camera, then settles.
-      const age=p.gentle?1:clamp(((p.since??8)-1)/6,0,1)
+      const age=s?ease(7.7,11.86,s.t):p.gentle||this.relic!=null?1:clamp(((p.since??8)-1)/6,0,1)
       const line=v.cy+v.h*(age*.72-.24)
       const shade=c.createLinearGradient(0,line-v.h*.13,0,line+v.h*.13)
       shade.addColorStop(0,'#03183442');shade.addColorStop(1,'#05233b00')
@@ -270,7 +349,7 @@ export class Bridge {
       c.fillStyle=shade;c.fillRect(0,edge,v.w,v.h)
     }
     if(!p.gentle){
-      const reflection=this.era===3?1-clamp(((p.since??8)-4)/4,0,1):still
+      const reflection=reflected
       if(reflection)railLight(v,reflection,this.sky.gl?1.21:1.06)
       if(p.discovery?.level)penumbra(v,p)
     }

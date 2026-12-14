@@ -7,6 +7,7 @@ export const vertex=`
   varying float style;
   varying vec2 st;
   uniform float clock,age,district,fold,pass,omen,sway;
+  uniform vec4 tide;
   void main(){
     vec4 p=modelMatrix*vec4(position,1.);
     if(finish>2.5 && finish<3.5){
@@ -14,6 +15,19 @@ export const vertex=`
       float wind=sway*gust*(sin(1.31*clock+p.z*.67+sin(p.x*1.3+clock*.62))+.36*sin(clock*3.19+p.z*2.17));
       p.x+=wind*uv.y*(.048+.026*smoothstep(1.,6.,p.y));
       p.z+=wind*uv.y*.019;
+    }
+    if(district<.5 && (tide.z>0. || abs(tide.y)>.0001)){
+      float span=sin((p.z+6.)*.174532925);
+      float wave=tide.y+.09*tide.z*sin(12.6*clock+.77*p.z);
+      if(p.y>6.19){
+        // Conductors bow between their fixed anchors.
+        p.y+=span*span*(.41*tide.z+.20*wave);
+        p.x+=span*span*(.19*tide.z+.13*wave);
+      }else if(abs(p.x)<3.7 && p.y>.14){
+        float lever=smoothstep(.14,1.22,p.y);
+        p.x+=.059*lever*wave;
+        p.y+=.028*lever*wave;
+      }
     }
     vec3 worldNormal=mat3(modelMatrix)*normal;
     bool future=age>1.5 && age<2.5;
@@ -42,7 +56,8 @@ export const vertex=`
   }
 `
 export const fragment=`
-  uniform float clock, age, pass, head, level, omen;
+  uniform float clock, age, pass, head, level, omen, front;
+  uniform vec4 tide;
   uniform sampler2D grain, atlas, depthAtlas, river, road, skyMap;
   uniform vec3 sun, mist, sunlight;
   uniform vec2 dims;
@@ -73,6 +88,13 @@ export const fragment=`
     vec3 n=normalize(N);
     vec3 dir=cameraPosition-wp;
     float d=length(dir);
+    // The two surfaces meet in world space. An elevated wire is reached
+    // before the pavement beneath it, even when the viewer turns around.
+    float edgeDist=d-front;
+    if(front>0.){
+      edgeDist+=.22*sin(3.3*wp.x+wp.z)+.14*sin(wp.z*6.1+wp.y);
+      if(wet!=(edgeDist>=0.))discard;
+    }
     dir/=max(.001,d);
     if(dot(n,dir)<0.)n=-n;
     vec3 an=abs(n);
@@ -198,6 +220,22 @@ export const fragment=`
     float fog=1.-exp(-max(0.,d-3.)*(wet?.031:sunrise?.015:.022));
     color=mix(color,air,fog*.96);
     color+=vec3(1.,.68,.35)*toward*.075;
+    if(tide.x>0. || front>0.){
+      float shoal=sin(wp.z*.59+clock*2.2+wp.y*.91);
+      vec3 copper=vec3(1.,.63,.29);
+      float rim=pow(1.-clamp(abs(dot(n,dir)),0.,1.),2.);
+      vec3 cool=color*vec3(.19,.32,.54)+vec3(.017,.034,.057);
+      cool+=vec3(.048,.128,.19)*rim*(.7+.3*shoal);
+      if(style>4.5)cool*=.06;
+      color=mix(color,cool,tide.x);
+      color+=copper*(.05+.18*shiny)*tide.z*(.7+.3*shoal)*occl*max(0.,-n.x+.4);
+      color+=vec3(.26,.56,.82)*tide.w*(.28+.65*rim);
+      if(front>0.){
+        float width=.28+.024*front;
+        color+=vec3(.58,.84,1.)*.78*exp(-abs(edgeDist)/width);
+        color+=copper*.32*exp(-abs(edgeDist)/(4.*width));
+      }
+    }
     gl_FragColor=vec4(color+(hash(gl_FragCoord.xy)-.5)*.013,1.);
   }
 `

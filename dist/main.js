@@ -1,3 +1,4 @@
+import {approach,brake,bridgeEye,bridgeAim,bridgeShot,tidePace,retime,tideState,fall,seconds as tideSeconds} from './tide.js'
 import {Discovery} from './discovery.js'
 import {cueProgress,rideRate} from './precursors.js'
 import {distanceLabel,guidedSpeed,stepAlong,walkingView,wheelAhead} from './route.js'
@@ -24,7 +25,7 @@ const sound=new Soundscape(),keys=new Set()
 let active=false,auto=false,run=false,first=true,year=1,bridge,time=0,train=20,step=0,count=0
 let travel=null,prev=0,drag=null,pad=null,jx=0,jy=0,direction=1,nextNote=null,elapsed=0
 let film=null,lens,origin=20,arrival=0
-let pace=OPENING
+let pace=OPENING,railSpeed=0
 const discovery=new Discovery()
 let idle=0
 function newWalk(){
@@ -38,7 +39,8 @@ let settings=preferences()
 try{settings=preferences(JSON.parse(localStorage.getItem(preferenceKey)))}catch{}
 function viewingPace(){
   const tour=tours[settings.tour]
-  return film.index===0?tour.opening:tour.following
+  const slot=film.index===0?tour.opening:tour.following
+  return !chapter&&!$('gentle').checked?tidePace(slot):slot
 }
 function refreshTempo(){
   const {walk,tour,next}=settings
@@ -47,7 +49,7 @@ function refreshTempo(){
   $('autoNext').checked=next
   $('film').querySelector('small').textContent=next?tour+'초':'한 장면씩'
   $('walkHint').textContent=walk
-    ?'2026년에서 산책을 시작하면 '+walk+'초 뒤에 연도가 바뀝니다. 새 시대에서도 계속 걸을 수 있어요.'
+    ?'2026년에서 산책을 시작하면 '+walk+'초 뒤에 시간 이동이 시작됩니다. 잠실철교에서는 시간이 바뀌는 동안에도 걸을 수 있어요.'
     :'산책 중에는 연도가 저절로 바뀌지 않습니다. 화면 하단에서 원하는 연도를 고르세요.'
   const {opening,following}=tours[tour]
   $('tourHint').textContent='첫 장소는 '+opening.length+'초, 이후는 각 '+following.length+'초입니다. '+
@@ -64,6 +66,12 @@ function updateTempo(){
   const next=$('autoNext').checked
   if(settings.walk!==walk&&active&&!film&&!travel&&year===1)scheduleWalk(walk)
   settings=preferences({walk,tour,next})
+  if(film&&!chapter&&!$('gentle').checked){
+    const updated=viewingPace()
+    elapsed=retime(elapsed,pace,updated)
+    pace=updated
+    if(travel?.tide)travel.duration=pace.crossing
+  }
   try{localStorage.setItem(preferenceKey,JSON.stringify(settings))}catch{}
   refreshTempo()
 }
@@ -102,7 +110,7 @@ function render(markers){
     }
     night.render(p,time,markers,active?busClock(elapsed,pace):0)
   }
-  else bridge.render(p,time,train,markers)
+  else bridge.render(bridgeEye(p,p.tide,$('bob').checked),time,train,markers)
 }
 function setupPlace(index=fromHash()){
   chapter=index
@@ -144,9 +152,9 @@ function frameCover(){
   if(year===0&&chapter===2)p.tilt=.17
   origin=train=trainOrigin(a)
 }
-function yearNow(i){
+function yearNow(i,carry=false){
   if(chapter&&bridge.structure){bridge.structure.dispose();bridge.structure=null}
-  if(bridge.era!==i)bridge.setYear(i)
+  if(bridge.era!==i)bridge.setYear(i,carry?train:null)
   if(chapter&&(night.id!==chapter||night.era!==i))night.set(chapter,i)
   year=i;arrival=time;arrivalZ=p.z
   discovery.reset(p.z);idle=0
@@ -162,12 +170,17 @@ function updatePrelude(dt){
     }else seconds=timer.remaining
   }
   const progress=travel?(travel.wait>0?1-travel.wait/1.4:travel.omen):cueProgress(seconds)
-  const target=year===1?progress:0
+  const target=p.tide?p.tide.still:year===1?progress:0
   p.omen=target>=p.omen||travel||!active?target:Math.max(target,p.omen-dt*2.9)
   p.rideTime+=dt*rideRate(p.omen)
   return seconds
 }
 function clearPassage(){
+  if(travel?.tide){
+    bridge.releasePast()
+    p.tide=null;p.omen=0
+    sound.channel()
+  }
   travel=null
   document.body.classList.remove('crossing')
   $('veil').style.opacity='0'
@@ -179,10 +192,22 @@ function jump(i,manual=true){
   if(travel)clearPassage()
   if(year===i){frames=0;return}
   const gentle=$('gentle').checked
-  const duration=gentle?.82:manual?1.75:pace.crossing
   const featured=active&&year===1&&i===destinations[chapter]&&!gentle
-  const wait=featured&&manual?1.4*(1-p.omen):0
+  const tide=featured&&chapter===0
+  const duration=gentle?.82:tide?(film?pace.crossing:tideSeconds):manual?1.75:pace.crossing
+  const wait=featured&&manual&&!tide?1.4*(1-p.omen):0
   travel={to:i,age:0,changed:false,manual,gentle,duration,wait,omen:featured?1:0}
+  if(tide){
+    first=false
+    const speed=film?(origin+12)*2.58/pace.cut:Math.max(railSpeed,elapsed<1?4.6:0)
+    Object.assign(travel,{tide:true,anchor:p.z,head:train,speed,lead:p.omen})
+    p.tide=tideState(0,p.z)
+    p.tide.still=p.omen
+    $('read').hidden=$('finish').hidden=true
+    document.body.classList.add('crossing')
+    sound.channel(true)
+    return
+  }
   if(!wait)beginCrossing()
 }
 function beginCrossing(){
@@ -205,8 +230,22 @@ function shifting(dt){
   // The automatic cut is tied to the same clock as the camera and train.
   const phase=film&&!travel.manual?(elapsed-pace.cut)/travel.duration:travel.age+dt/travel.duration
   const v=travel.age=clamp(phase,0,1)
+  if(travel.tide){
+    const s=p.tide=tideState(v,travel.anchor)
+    s.still=Math.max(travel.lead*(1-ease(1.4,3,s.t)),s.still)
+    train=brake(travel.head,travel.speed,s.t)
+    sound.tide(s)
+    if(!travel.changed&&s.t>=fall){
+      travel.changed=true
+      yearNow(3,true)
+    }
+    if(v>=1){
+      arrival=time;arrivalZ=p.z
+      discovery.reset(p.z)
+    }
+  }
   if(travel.gentle)$('veil').style.opacity=String(Math.sin(Math.PI*v)**2)
-  if(v>=.5&&!travel.changed){
+  if(!travel.tide&&v>=.5&&!travel.changed){
     travel.changed=true
     yearNow(travel.to)
     if(!film&&(chapter===3&&year!==2||chapter===1&&year!==3))p.tilt=clamp(p.tilt,-.42,.34)
@@ -233,7 +272,7 @@ function shifting(dt){
   }
 }
 function drawScene(){
-  if(!travel||travel.wait>0||travel.gentle){render(active&&!film&&!travel);return}
+  if(!travel||travel.tide||travel.wait>0||travel.gentle){render(active&&!film&&!travel);return}
   const t=travel.age
   if(chapter===0)lens.draw(c,p.w,p.h,t)
   else if(chapter===1){
@@ -266,7 +305,7 @@ function pose(){
   // With reduced motion the swap takes place under a shorter, unanimated fade.
   const gentle=$('gentle').checked
   const point=gentle?(year===1?0:pace.length):elapsed
-  Object.assign(p,shot(chapter,point,p.w/p.h,gentle,pace))
+  Object.assign(p,!chapter&&!gentle?bridgeShot(point,p.w/p.h,pace):shot(chapter,point,p.w/p.h,gentle,pace))
 }
 function pauseFilm(paused){
   film.paused=paused
@@ -280,7 +319,9 @@ function sceneAt(i,continuous=false){
   pace=i===0?OPENING:FOLLOWING
   const clock=id===chapter&&!travel&&year===1?time:0
   syncURL(id)
-  film.index=i;film.done=false;film.fade=0;film.dateAt=Infinity;film.holdAt=null
+  film.index=i
+  if(!id&&!$('gentle').checked)pace=tidePace(i===0?tours[settings.tour].opening:tours[settings.tour].following)
+  film.done=false;film.fade=0;film.dateAt=Infinity;film.holdAt=null
   immersion.wake()
   setupPlace(id)
   time=arrival=clock;p.rideTime=clock
@@ -321,21 +362,24 @@ function skip(){
     finishFilm()
   }
 }
-function leaveFilm(){
+function leaveFilm(keep=false){
   if(!film)return
   film=null
   $('eraCue').classList.remove('show')
   immersion.wake()
-  sound.channel();sound.pause(false)
+  if(!keep)sound.channel()
+  sound.pause(false)
   $('cinema').hidden=true
   document.body.classList.remove('filming')
   $('locations').style.removeProperty('--progress')
-  clearPassage()
+  if(!keep)clearPassage()
 }
 function explore(){
-  if(travel)yearNow(travel.to)
+  const keep=!!travel?.tide
+  if(travel&&!keep)yearNow(travel.to)
   else if(chapter===1||chapter===2)arrival=time-p.since
-  leaveFilm();release();newWalk();first=year===1;looked=true
+  leaveFilm(keep);release();newWalk();first=!keep&&year===1;looked=true
+  if(keep)travel.duration=tideSeconds
   p.y=1.62;p.tilt=clamp(p.tilt,-.32,chapter===3&&year===2?1.45:chapter===1&&year===3?.88:.54)
   if(chapter===1&&year!==3)p.yaw=.19
   scheduleWalk(first?settings.walk:0)
@@ -344,7 +388,14 @@ function explore(){
 }
 function storyBeat(){
   if(!first)return
-  if(chapter===0)train=firstTrain(origin,elapsed,pace)
+  if(chapter===0){
+    if(!$('gentle').checked&&(film||timer.pending)){
+      const u=film?elapsed/pace.cut:1-timer.remaining/settings.walk
+      const target=approach(origin,u)
+      train=Math.min(train,target)
+      if(!film)return
+    }else train=Math.min(train,firstTrain(origin,elapsed,pace))
+  }
   else if(!cued&&elapsed>=pace.cut*.18){
     cued=true;sound.cue(chapter,(film?viewingPace():pace).cut*.82)
     if(!film)notify(info().event,2200)
@@ -395,7 +446,7 @@ function resetPad(){
 function release(){keys.clear();resetPad();drag=null}
 function reset(){
   sound.channel();clearPassage();frames=0;first=true;cued=false;nextNote=null;$('finish').hidden=true
-  journal.reset();immersion.wake();p.omen=0;p.rideTime=0
+  railSpeed=0;journal.reset();immersion.wake();p.omen=0;p.rideTime=0
   newWalk();oldMetres=0;$('distance').textContent=distanceLabel(0);time=elapsed=count=step=0;collected=looked=false;run=false
   p.x=p.z=0;p.y=1.62;yearNow(1);frameCover()
   $('rush').classList.remove('active');$('rush').setAttribute('aria-pressed','false')
@@ -579,15 +630,24 @@ function animate(dt){
   const f=down('KeyW','ArrowUp')-down('KeyS','ArrowDown')+jy
   const s=down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')+jx
   const age=time-arrival
-  const guided=auto&&direction===1&&!looked&&year===destinations[chapter]&&!$('gentle').checked
+  const guided=!p.tide&&auto&&direction===1&&!looked&&year===destinations[chapter]&&!$('gentle').checked
   const speed=guidedSpeed(age,run||down('ShiftLeft','ShiftRight'),guided)
   const oldX=p.x,oldZ=p.z
   stepAlong(p,dt,f,s,speed,auto?direction:0)
-  if(auto&&!looked&&year===1&&elapsed<pace.cut&&!p.omen&&!$('gentle').checked){
+  if(!p.tide&&auto&&!looked&&year===1&&elapsed<pace.cut&&!p.omen&&!$('gentle').checked){
     const aim=chapter===1?.22:chapter===2?-.125:chapter===3?0:elapsed<1.4?-.012:-.082
     p.yaw+=(aim-p.yaw)*(1-Math.exp(-dt*.82*ease(.25,1.76,elapsed)))
   }
-  if(auto){
+  if(p.tide){
+    // Give a still viewer the same view as the film. A single drag hands
+    // control back for the rest of the walk. Never turn a manual stride.
+    if(!looked&&!drag&&!pad&&!f&&!s&&(!auto||direction===1)){
+      const aim=bridgeAim(p.tide)
+      const k=1-Math.exp(-dt*1.8)
+      p.yaw+=(aim.yaw-p.yaw)*k
+      p.tilt+=(aim.tilt-p.tilt)*k
+    }
+  }else if(auto){
     if(!looked&&(elapsed>=pace.cut||p.omen>0||guided)){
       let a=direction<0?-Math.PI+.23:chapter?.063-.14*Math.sin(elapsed*.31):-.24-.19*Math.sin(elapsed*.184)
       const look=guided&&age<14
@@ -596,7 +656,7 @@ function animate(dt){
       // Automatic walk can frame the cue. Dragging or walking directly
       // always leaves the camera in the visitor's hands.
       const guide=direction===1&&year===1?ease(.0,.58,p.omen):0
-      a+=guide*([-.923,.36,-.68,0][chapter]-a)
+      a+=guide*([-.455,.36,-.68,0][chapter]-a)
       const aim=focus?focus.tilt:.012+guide*[-.13,-.13,.18,-.19][chapter]
       const k=1-Math.exp(-dt*(look||guide?1.62:.73))
       p.yaw+=(a-p.yaw)*k
@@ -631,11 +691,13 @@ function animate(dt){
   if(idle>0&&idle<=dt&&collected)immersion.wake()
   elapsed+=dt
   if(travel)return
+  const before=train
   if(first)storyBeat()
   else if(!timer.pending&&!chapter&&year!==3){
     train-=dt*17.5
     if(train<p.z-123)train=p.z+134
   }
+  if(!chapter)railSpeed=clamp((before-train)/dt,0,19)
   if(timer.tick(dt,!!drag))jump(destinations[chapter],false)
   $('stay').hidden=!timer.ready||!!drag
 }
@@ -655,10 +717,10 @@ function tick(now){
   time+=film?delta:dt
   const previous=travel
   if(film){if(playShot(delta))return}
-  else if(active&&(!travel||travel.wait>0))animate(dt)
+  else if(active&&(!travel||travel.tide||travel.wait>0))animate(dt)
   shifting(previous===travel?delta:0)
   const remaining=updatePrelude(film?delta:dt)
-  sound.tick(chapter?500:train-p.z,year,p.yaw,active&&(!travel||travel.wait>0),chapter,travel?.age??0,p,remaining)
+  sound.tick(chapter?500:train-p.z,year,p.yaw,active&&(!travel||travel.tide||travel.wait>0),chapter,travel?.age??0,p,remaining)
   drawScene()
   frames++
   if(active&&$('quality').value==='auto'&&frames>2&&limit>.78){

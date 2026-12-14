@@ -72,6 +72,7 @@ export class Soundscape {
   }
   channel(crossing=false){
     if(!this.a)return
+    this.lastTide=-1
     const old=this.events
     if(old){
       // Let a clipped ambience or a distant closing chime decay without a click.
@@ -174,6 +175,59 @@ export class Soundscape {
       }
     }
   }
+  // Trigger at the visual beat instead of scheduling a long soundtrack.
+  // Pausing, changing film speed and switching to a walk cannot skip ahead.
+  tide(s){
+    const t=s.t,last=this.lastTide??-1
+    this.lastTide=t
+    if(!this.a||this.muted)return
+    const hit=at=>last<at&&at<=t
+    if(hit(0)){
+      this.bearing=1.19
+      this.tone(346,.061,1.32,0,.26,this.signal)
+      this.tone(174,.036,1.12,0,.3)
+      this.air(1614,.162,this.out,1.32)
+    }
+    if(hit(1.03)){
+      this.tone(86,.152,.77,0,.32)
+      this.air(260,.54,this.out,.71)
+      this.tone(655,.013,1.27,.09,.72,this.signal)
+    }
+    if(hit(2.17)){
+      this.bearing=-.93
+      this.air(850,.153,this.signal||this.out,2.4)
+      this.tone(61,.058,4.2,0,1.92)
+    }
+    for(let i=0;i<11;i++)if(hit(2.43+i*.24)){
+      this.air(1740+138*i,.054,this.signal||this.out,.84)
+      this.tone(307+28*i,.013,.63,0,1.34,this.signal)
+    }
+    if(hit(4.02)){
+      this.tone(73,.18,3.31,0,.47)
+      this.tone(148,.068,4.26,0,.52)
+      this.tone(292,.025,3.51,0,.53,this.signal)
+      this.air(454,.24,this.out,2.36)
+    }
+    if(hit(6)){
+      this.tone(53,.124,2.31,0,1.62)
+      this.tone(107,.043,2.21,0,1.64)
+    }
+    if(hit(8.55)){
+      this.tone(97,.236,2.36,0,.32)
+      this.tone(188,.081,2.4,0,.38)
+      this.air(343,.75,this.out,2.29)
+      this.air(1634,.124,this.signal||this.out,1.73,.08)
+    }
+    if(hit(10.08)){
+      this.bearing=-1.31
+      this.air(1220,.32,this.signal||this.out,1.67)
+      this.air(498,.48,this.out,1.5,.12)
+    }
+    if(hit(11.55)){
+      this.tone(151,.101,.75,0,.46)
+      this.tone(344,.021,1.75,0,.74,this.signal)
+    }
+  }
   shift(duration=OPENING.crossing,id=0){
     if(!this.a||this.muted)return
     this.channel(true)
@@ -254,7 +308,8 @@ export class Soundscape {
       this.returns?.forEach((node,i)=>node.gain.setTargetAtTime(reverberation*(i?.48:1),t,.042))
       if(this.signal&&this.bearing!=null)this.signal.pan.setTargetAtTime(.81*Math.sin(this.bearing-yaw),t,.081)
       const scene=acousticScene(chapter,yaw,p.x||0,p.z||0,u,remaining,live)
-      this.bed.gain.setTargetAtTime(scene.bed,t,scene.bed<.8?.034:.17)
+      const bed=p.tide?.hush!=null?1-.94*p.tide.hush:scene.bed
+      this.bed.gain.setTargetAtTime(bed,t,bed<.8?.034:.17)
       this.filter.frequency.setTargetAtTime(scene.cutoff,t,.055)
       const hush=chapter===2?1-.92*(p.discovery?.level||0):1
       this.local.gain.setTargetAtTime(scene.volume*hush,t,.066)
@@ -262,7 +317,7 @@ export class Soundscape {
       this.occlusion.frequency.setTargetAtTime(scene.highs,t,.05)
       this.focus.pan.setTargetAtTime(scene.pan,t,.045)
       this.echo.pan.setTargetAtTime(-scene.pan*.76,t,.095)
-      if(live&&!this.muted&&t>this.nextLocal&&remaining>1.1){
+      if(live&&!p.tide&&!this.muted&&t>this.nextLocal&&remaining>1.1){
         this.nextLocal=t+3+Math.random()*3.8
         if(era===3){
           this.air(694,.16,this.local,1.79)
@@ -284,6 +339,7 @@ export class Soundscape {
     }
     const tail=-train-CAR*CARS
     let strength=era===3||!live||chapter?0:1/(1+Math.pow(Math.max(0,train/18,tail/6.5),2))
+    if(p.tide)strength*=1-ease(.01,1.14,p.tide.t)
     let g=strength*(.77+.16*Math.cos(t*19)+.07*Math.sin(t*21))
     this.rail.gain.setTargetAtTime(g,t,tail>0?.14:.087)
     const bearing=Math.atan2(5.4,Math.min(Math.max(train,0),40)-Math.max(0,tail))

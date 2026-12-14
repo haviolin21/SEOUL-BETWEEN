@@ -51,6 +51,22 @@ test('All four walks build finite geometry at all four dates and restore the dis
         assert.equal(scene.scene.children.length,childCount)
         if(!i&&era===3)assert.equal(scene.train.position.z,-22)
       }
+      if(!i&&era===3){
+        const past=new Viaduct({...base,era:1})
+        v.aim(-.75,1.62,11,-.73,.12,390,844)
+        scene.render({...base,relic:-9},v,8,-9,true,{radius:23,shock:.1,sun:1,pull:.12,flare:.13},past)
+        for(const layer of [past,scene]){
+          assert.equal(layer.uniforms.front.value,23)
+          assert.equal(layer.uniforms.pass.value,0)
+          assert.equal(layer.deck.visible,true)
+          assert.equal(layer.train.position.z,9)
+          assert.equal(layer.uniforms.river.value,scene.mirror.texture)
+        }
+        scene.render({...base,relic:-9},v,14,-9,false)
+        assert.equal(scene.uniforms.front.value,0)
+        assert.equal(scene.uniforms.tide.value.length(),0)
+        past.dispose()
+      }
       if(i&&era===destinations[i]){
         const p={z:38,rideTime:9,since:15,discovery:new Discovery(),fold:1}
         p.discovery.tick(i,era,p,18,1.82,false)

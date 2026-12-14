@@ -299,9 +299,15 @@ export class Viaduct extends Stage{
     this.scene.add(this.train);rollingStock(this,bridge)
     if(this.wild){this.train.position.z=-22;this.train.rotation.z=.034}
   }
-  render(bridge,v,t,head,economy){
+  render(bridge,v,t,head,economy,event=null,past=null){
+    if(this.wild)this.train.position.z=-(bridge.relic??22)
+    for(const layer of past?[this,past]:[this]){
+      const u=layer.uniforms
+      u.tide.value.set(event?.sun||0,event?.shock||0,event?.pull||0,event?.flare||0)
+      u.front.value=past?Math.max(.001,event.radius):0
+    }
     this.ferries.forEach((h,i)=>h.position.set(-246+(t*4.1+i*82+156)%225,.07*Math.sin(t+i),-98-i*62))
-    this.draw(bridge.sky,v,t,head,economy)
+    this.draw(bridge.sky,v,t,head,economy,past)
     if(this.wild){
       for(let i=Math.floor(v.z/1.54)-12;i<=Math.floor(v.z/1.54)+12;i++){
         const z=i*1.54
@@ -311,6 +317,7 @@ export class Viaduct extends Stage{
       return
     }
     const lit=bridge.lit
+    v.c.save();v.c.globalAlpha*=1-.89*(event?.sun||0)
     for(let i=Math.floor(v.z/18)-5;i<=Math.floor(v.z/18)+5;i++){
       let z=10.7+i*18
       if(Math.abs(z-v.z)>66)continue
@@ -324,5 +331,6 @@ export class Viaduct extends Stage{
       v.glow(x,beam,head-.13,.57,'#fff2c4',.95)
       v.glow(x,beam,head-.13,1.81,'#ffde95',.64,.038)
     }
+    v.c.restore()
   }
 }

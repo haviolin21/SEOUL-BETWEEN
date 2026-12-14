@@ -86,6 +86,7 @@ export class Stage{
     this.shaft=new T.Vector3(-.626,this.wild?.35:.141,-.781).normalize()
     if(!district&&era===1&&assets.daybreak)this.shaft.set(-.664,.124,-.748).normalize()
     this.uniforms={
+      tide:{value:new T.Vector4()},front:{value:0},
       skyMap:{value:null},coverage:{value:1},
       carLight:{value:new T.Vector3()},candle:{value:0},blackout:{value:0},omen:{value:0},fire:{value:0},sway:{value:1},fold:{value:1},district:{value:district},sun:{value:this.shaft},clock:{value:0},head:{value:0},age:{value:era},pass:{value:0},
       road:{value:this.map(assets.road)},grain:{value:this.map(assets.concrete)},
@@ -130,8 +131,8 @@ export class Stage{
     gl.setRenderTarget(this.shadow);gl.clear();gl.render(this.scene,L)
     u.depthAtlas.value=this.shadow.depthTexture
   }
-  draw(sky,v,t,head,economy=false){
-    const gl=this.gl,u=this.uniforms,r=this.refCam
+  prepare(sky,v,t,head,economy){
+    const gl=this.gl,u=this.uniforms
     let w=v.c.canvas.width,h=v.c.canvas.height
     if(gl.domElement.width!==w||gl.domElement.height!==h)gl.setSize(w,h,false)
     const a=sky.uniforms
@@ -153,15 +154,32 @@ export class Stage{
     gl.autoClear=false
     this.deck.visible=false
     if(!this.district)this.illuminate(v)
+  }
+  draw(sky,v,t,head,economy=false,past=null){
+    const gl=this.gl,r=this.refCam
+    this.prepare(sky,v,t,head,economy)
+    // Only during the travelling boundary. Both dates use the very same
+    // view, depth buffer, reflection plane and sunlight clock.
+    if(past)past.prepare(sky,v,t,head,economy)
+    const layers=past?[this,past]:[this]
+    const w=v.c.canvas.width,h=v.c.canvas.height
     let scale=economy?.25:this.wild?.6:.38
     this.mirror.setSize(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)))
-    u.pass.value=1;u.river.value=null
     r.copy(v.camera);r.position.y=-v.y;r.updateMatrixWorld()
     gl.setRenderTarget(this.mirror);gl.clear()
-    gl.render(sky.scene,sky.cam);gl.render(this.scene,r)
-    this.deck.visible=true;u.river.value=this.mirror.texture;u.pass.value=0
+    gl.render(sky.scene,sky.cam)
+    for(const layer of layers){
+      layer.uniforms.pass.value=1;layer.uniforms.river.value=null
+      gl.render(layer.scene,r)
+    }
     gl.setRenderTarget(null);gl.clear()
-    gl.render(sky.scene,sky.cam);gl.render(this.scene,v.camera)
+    gl.render(sky.scene,sky.cam)
+    for(const layer of layers){
+      layer.deck.visible=true
+      layer.uniforms.river.value=this.mirror.texture
+      layer.uniforms.pass.value=0
+      gl.render(layer.scene,v.camera)
+    }
     gl.autoClear=true
     v.c.drawImage(gl.domElement,0,0,v.w,v.h)
   }

@@ -4,10 +4,10 @@ export const satellites=`
     return .50*wave(q)+.27*wave(q*2.17)+.14*wave(q*5.11)+.07*wave(q*13.7)+.02*wave(q*43.1);
   }
   vec3 orbit(vec3 sky,float a,float y){
-    float center=-.922;
+    float center=body.y;
     float da=a-center;
     if(cos(da)<.24)return sky;
-    vec2 p=vec2(sin(da),y-(.254)*cos(da))/(.281);
+    vec2 p=vec2(sin(da),y-body.z*cos(da))/(.281*body.w);
     float haze=smoothstep(.027,.118,y);
     vec3 light=vec3(.95,.833,.644);
     float r=length(p);
@@ -50,7 +50,9 @@ export const satellites=`
       vec3 dust=mix(vec3(.51,.63,.74),light,smoothstep(1.3,2.14,ring));
       col=mix(col,dust*shadow,bands*(.76+.24*smoothstep(-.32,.3,-q.x)));
     }
-    return mix(sky,col,haze);
+    float sunrise=exp(-abs(r-1.)*38.)*max(.04,-p.x)*eclipse.z;
+    col+=vec3(1.,.66,.27)*sunrise;
+    return mix(sky,col,haze*body.x);
   }
 `
 
@@ -107,13 +109,16 @@ function mapPlanet(shell){
   bands(true)
   return img
 }
-export function planet2d(v,t,still){
-  const q=v.point(v.x+100*Math.sin(-.922),v.y+25.4,v.z+100*Math.cos(-.922))
+export function planet2d(v,t,still,event=null){
+  const angle=event?.bearing??-.922
+  const q=v.point(v.x+100*Math.sin(angle),v.y+100*(event?.height??.254),v.z+100*Math.cos(angle))
   if(!q||q[2]<39)return
-  const c=v.c,scale=v.f*28.1/q[2]/386,dim=1900*scale,x=q[0]-950*scale,top=q[1]-530*scale
+  const c=v.c,scale=v.f*28.1*(event?.planet??1)/q[2]/386,dim=1900*scale,x=q[0]-950*scale,top=q[1]-530*scale
+  const power=event?.open??1
   const map=still?(ringsOnly??=mapPlanet(true)):(globe??=mapPlanet(false))
   c.save()
   if(!still){
+    c.globalAlpha=power
     const haze=c.createLinearGradient(0,v.cy-.24*v.f,0,v.cy)
     haze.addColorStop(0,'#01152800');haze.addColorStop(.72,'#061f3430');haze.addColorStop(1,'#3c6b7899')
     c.fillStyle='#03214439';c.fillRect(0,0,v.w,v.h)
@@ -122,7 +127,7 @@ export function planet2d(v,t,still){
     const strip=(a,b,alpha)=>{
       a=Math.max(0,a);b=Math.min(1060,b)
       if(b<=a)return
-      c.globalAlpha=.93*alpha
+      c.globalAlpha=.93*alpha*power
       c.drawImage(map,0,a,1900,b-a,x,top+a*scale,dim,(b-a)*scale+.35)
     }
     strip(0,cutoff,1)
@@ -130,14 +135,14 @@ export function planet2d(v,t,still){
       const a=(k+.5)/24
       strip(cutoff+span*k/24,cutoff+span*(k+1)/24,1-a*a*(3-2*a))
     }
-    c.globalAlpha=1;c.fillStyle=haze;c.fillRect(0,0,v.w,Math.max(0,v.cy))
+    c.globalAlpha=power;c.fillStyle=haze;c.fillRect(0,0,v.w,Math.max(0,v.cy))
   }
   const stretch=still?.69:.93
   for(let j=1;j<v.h-v.cy;j+=2){
     const n=.5+.5*Math.sin(j*17.19+t*1.2)*Math.cos(j*.326+t)
     const sy=(v.cy-top-j/stretch)/scale+6*Math.sin(j*.3+t*2)+n*13
     if(sy<0||sy>1058)continue
-    c.globalAlpha=(still?.77*still:.39)*(.33+.67*n)*Math.min(1,j/28)
+    c.globalAlpha=(still?.77*still:(.39+.27*(event?.pull||0))*power)*(.33+.67*n)*Math.min(1,j/28)
     c.drawImage(map,0,sy,1900,2/scale,x+(n-.5)*.038*v.f,v.cy+j,dim,2.1)
   }
   c.restore()

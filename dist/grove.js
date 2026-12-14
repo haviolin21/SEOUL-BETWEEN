@@ -62,7 +62,7 @@ export function spray(i,type,night=false){
   return maps.get(key)
 }
 
-export function reclaim(v,t,night=false){
+export function reclaim(v,t,night=false,front=0){
   const c=v.c
   const order=[]
   for(let i=Math.floor(v.z/3)-19;i<Math.floor(v.z/3)+20;i++){
@@ -76,7 +76,12 @@ export function reclaim(v,t,night=false){
     }
   }
   order.sort((a,b)=>b.q[2]-a.q[2])
-  for(let {q:[x,y,d],unit:u,i,side} of order){
+  for(let {q:[x,y,d],unit:u,i,side,z} of order){
+    if(front>0){
+      const visibility=Math.min(1,(Math.abs(z-v.z)-front)/3)
+      if(visibility<=0)continue
+      c.save();c.globalAlpha*=visibility
+    }
     const r=rand(i*11+side+231)
     let variant=Math.abs(i)%3
     if((i+side*2)%5===0 && (night?side<0:side>0)){
@@ -91,17 +96,18 @@ export function reclaim(v,t,night=false){
       }
       c.drawImage(spray(1,'vine',night),x+dx-.83*u,y-h*.58,1.63*u,2*u)
     }
-    c.save();c.globalAlpha=night?.53:1
+    c.save();c.globalAlpha*=night?.53:1
     for(let j=0;j<4;j++){
       let h=u*(.26+r()*.65)
       c.drawImage(spray(j%2,'grass'),x-h+(r()-.5)*u*1.4+Math.sin(t*.8+i)*.013*u,y-h+(r()-.5)*.09*u,h*1.8,h)
     }
     c.restore()
+    if(front>0)c.restore()
   }
 }
 
 // Reflection for the lightweight canvas path. Clip scanlines to the walk surface.
-export function waterFilm(v,t,left,right,amount){
+export function waterFilm(v,t,left,right,amount,front=0){
   const c=v.c,cy=v.cy,w=v.w,h=v.h
   if(cy<1||cy>=h)return
   if(!v.reflection)v.reflection=canvas(1,1)
@@ -111,6 +117,14 @@ export function waterFilm(v,t,left,right,amount){
   const p=v.clip([[left,0,v.z-110],[right,0,v.z-110],[right,0,v.z+110],[left,0,v.z+110]].map(a=>v.vertex(...a)))
   if(!p.length)return
   c.save();c.beginPath();for(let q of p)c.lineTo(q[0],q[1]);c.closePath();c.clip()
+  if(front>0){
+    const near=v.clip([[left,0,v.z-front],[right,0,v.z-front],[right,0,v.z+front],[left,0,v.z+front]].map(a=>v.vertex(...a)))
+    if(near.length){
+      c.beginPath();c.rect(0,0,w,h)
+      for(let i=0;i<near.length;i++)i?c.lineTo(near[i][0],near[i][1]):c.moveTo(near[i][0],near[i][1])
+      c.closePath();c.clip('evenodd')
+    }
+  }
   c.fillStyle='#20636655';c.fillRect(0,cy,w,h-cy)
   for(let j=0;j<h-cy;j+=2){
     const n=Math.cos(t+j*3.12)*Math.sin(j*.37-t*.75),a=Math.sin(j*.41+t)

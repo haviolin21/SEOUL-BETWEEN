@@ -183,6 +183,7 @@ export function horizon(era,asset,daybreak){
 const fragmentShader=`
   uniform sampler2D picture;
   uniform float yaw, focal, level, elapsed, district, era, still;
+  uniform vec4 body, eclipse;
   uniform vec2 res;
   varying vec2 vUv;
   float noise(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
@@ -253,7 +254,13 @@ const fragmentShader=`
       if(abs(era-1.)<.1)haze=vec3(.32,.35,.43);
       col=mix(col,haze,distanceHaze*(abs(era-1.)<.1?.72:.92));
     }
-    if(era>2.5 && district<.5){
+    if(district<.5 && eclipse.x>0.){
+      float lastLight=exp(-abs(y-.077)*18.)*max(0.,cos(a+.68));
+      vec3 night=col*vec3(.12,.22,.36)+vec3(.024,.046,.093);
+      night+=vec3(.43,.183,.065)*lastLight*lastLight;
+      col=mix(col,night,eclipse.x);
+    }
+    if(body.x>0. && district<.5){
       if(y>=0.)col=orbit(col,a,y);
       else{
         float wobble=wave(vec2(a*77.,y*242.+elapsed*1.7))-.5;
@@ -264,6 +271,23 @@ const fragmentShader=`
       }
     }
 
+    if(district<.5&&eclipse.x>0.){
+      // Wisps break to either side of the planet. The same bearing controls
+      // the opening in the water, scaled by the viewing angle.
+      vec2 p=vec2(sin(a-body.y),abs(y)-body.z*cos(a-body.y));
+      float split=.043+.322*body.x;
+      float drift=abs(p.x)*1.71+.15*eclipse.w;
+      vec2 uv=vec2(7.*p.x-sign(p.x)*1.6*body.x,17.*p.y+drift);
+      float f=terrain(uv)+.1*wave(uv*13.);
+      float seam=length(p*vec2(.89,1.3))-split-.137*(f-.5);
+      float cloud=smoothstep(.22,.69,f)*smoothstep(-.018,.039,seam)*(1.-smoothstep(.05,.36,seam));
+      float haze=smoothstep(.012,.101,abs(y))*max(0.,cos(a-body.y));
+      float silver=exp(-abs(seam)*27.);
+      vec3 bank=mix(vec3(.026,.054,.12),vec3(.26,.42,.56),f);
+      col=mix(col,bank,haze*cloud*eclipse.x*(y<0.?.19:.87));
+      col+=vec3(1.,.59,.28)*silver*f*haze*eclipse.z*.93;
+      col+=vec3(.58,.80,1.)*eclipse.y*(.13+.83*exp(-abs(y-.1)*4.1));
+    }
     gl_FragColor=vec4(col+(noise(gl_FragCoord.xy)-.5)*.012,1.);
   }`
 export class Atmosphere{
@@ -275,6 +299,8 @@ export class Atmosphere{
     try{
       const g=new T.WebGLRenderer({canvas:target,context:gl})
       this.uniforms=Object.fromEntries(['picture','yaw','level','elapsed','focal','res','district','era','still'].map(k=>[k,{value:0}]))
+      this.uniforms.body={value:new T.Vector4(0,-.922,.254,1)}
+      this.uniforms.eclipse={value:new T.Vector4()}
       this.scene=new T.Scene();this.cam=new T.Camera()
       this.scene.add(new T.Mesh(new T.PlaneGeometry(2,2), new T.ShaderMaterial({
         depthWrite:false,depthTest:false,uniforms:this.uniforms,vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader
@@ -285,7 +311,11 @@ export class Atmosphere{
     }catch{this.gl=null}
   }
   set(era){
-    if(this.gl)this.uniforms.era.value=era
+    if(this.gl){
+      this.uniforms.era.value=era
+      this.uniforms.eclipse.value.set(0,0,0,0)
+      this.uniforms.body.value.set(era===3?1:0,-.922,.254,1)
+    }
     this.bearing=era===1&&this.daybreak?-.726:-.675
     this.image=horizon(era,this.asset,this.daybreak);this.old=''
     if(this.gl){
