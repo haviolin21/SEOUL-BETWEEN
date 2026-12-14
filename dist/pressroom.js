@@ -80,8 +80,8 @@ export function printLift(v,p,t){
     const seed=r()*36
     const z=seed+36*Math.round((v.z+5-seed)/36)
     const start=.21+1.42*r()+.05*(seed%7)
-    const duration=4.75+r()*3.45
-    const theta=r()*tau,span=.074+.206*r()**2
+    const duration=5.25+r()*3.45
+    const theta=r()*tau,span=.106+.253*r()**2
     const u=i%6===0?(r()+age/(duration*1.54))%1:(age-start)/duration
     if(u<=0||u>=1||z<v.z-7)continue
     const lift=ease(.02,.99,u)

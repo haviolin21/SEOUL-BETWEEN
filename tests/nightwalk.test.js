@@ -77,3 +77,32 @@ test('The inverted roadway enters the frame without a manual tilt, including at 
     assert.ok(actions.has('fill'))
   }
 })
+
+test('The fireworks layer preserves the main draw context on rotation and scene changes',async()=>{
+  const {Night}=await import('../dist/night.js')
+  const main={},v=landing(2,390,844,1)
+  v.c=main
+  const calls=[]
+  const ctx=new Proxy({globalAlpha:1},{get:(o,k)=>o[k]??((...args)=>{
+    if(k==='stroke'||k==='clearRect')calls.push(k)
+    return {addColorStop(){}}
+  })})
+  globalThis.document={createElement:()=>({getContext:()=>ctx})}
+  try{
+    const n=new Night({v,assets:{}})
+    n.id=2;n.era=0
+    const layer=n.skyEffects({walking:true,since:1})
+    assert.equal(v.c,main)
+    assert.equal(layer.width,390)
+    assert.ok(calls.includes('stroke'))
+    v.aim(0,1.62,0,0,.25,1920,1080)
+    assert.equal(n.skyEffects({walking:true,since:2,economy:true}),layer)
+    assert.equal(layer.width,940)
+    assert.equal(v.c,main)
+    calls.length=0
+    n.skyEffects({walking:true,since:4,discovery:{level:1}})
+    assert.deepEqual(calls,['clearRect'])
+    n.era=1
+    assert.equal(n.skyEffects({}),null)
+  }finally{delete globalThis.document}
+})

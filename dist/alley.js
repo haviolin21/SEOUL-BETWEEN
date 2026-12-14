@@ -1,3 +1,4 @@
+import {partyWall} from './workshop.js'
 import {shop} from './weathering.js'
 import {tau,rand} from './horizon.js'
 const colors=['#ff6942','#61d6ff','#ffac58','#fc527c','#74fddd','#ffc765','#76a4ff','#ff9a7c']
@@ -80,7 +81,16 @@ export function alley(s,t){
       const h=blue?6.95+r()*4:6+r()*5.85
       let col=colors[k]
       // Irregular roof line, deep party walls, lit workroom windows.
-      v.poly([[x,0,z],[x,h,z],[side*16,h,z],[side*16,0,z]],'#101623')
+      if(blue){
+        const far=x+side*(3.1+.71*(k%4))
+        v.tex(partyWall(s,k),[x,h,z],[far,h,z],[x,0,z],2,3)
+        v.tube([x,h,z],[far,h,z],.064,'#527581')
+        if(k%3===0){
+          v.tube([far-side*.4,h,z],[far-side*.4,h+.78,z],.041,'#2d4354')
+          v.glow(far-side*.4,h+.78,z,.65,'#ff6c4c',.52)
+          v.disk(far-side*.4,h+.78,z,.034,'#ffad79')
+        }
+      }else v.poly([[x,0,z],[x,h,z],[side*16,h,z],[side*16,0,z]],'#101623')
       v.panel(x,3.56,h,z,z+6.61,k%2?'#192a39':'#1f2636')
       if(Math.abs(z-v.z)<36||blue&&z>v.z&&z<v.z+70){
         const texture=s.map('stucco',()=>{

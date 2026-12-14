@@ -26,9 +26,9 @@ export function nightAim(id,p,age,start,berth=start){
   }else{
     // Begin at the reflected street, track the advancing bend to the zenith.
     const up=ease(-1.12,4.18,age)
-    tilt=-.16+(upright?1.32:1.45)*up
+    tilt=-.16+(upright?1.32:1.38)*up
     release=ease(5.4,8.5,age)*ease(1,9,moved)
-    tilt-=.52*ease(10.4,15,age)
+    tilt-=.57*ease(10.4,15,age)
   }
   return {yaw:yaw*(1-release),tilt:tilt*(1-release)+.025*release,finished:release>=1}
 }

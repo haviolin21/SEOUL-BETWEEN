@@ -356,8 +356,9 @@ export class Atmosphere{
     }catch{this.gl=null}
   }
   useField(image,height,drift,layer){
+    if(!this.gl)return
     const {nightField,fieldInfo,sparkMap}=this.uniforms
-    if(layer!== (sparkMap.value?.image??null)){
+    if(layer!==(sparkMap.value?.image??null)){
       sparkMap.value?.dispose()
       sparkMap.value=layer?new T.CanvasTexture(layer):null
       if(layer){
@@ -366,10 +367,13 @@ export class Atmosphere{
       }
     }
     if(layer)sparkMap.value.needsUpdate=true
-    if(image&&image!==nightField.value?.image){
+    if(image!==nightField.value?.image){
       nightField.value?.dispose()
-      const tex=nightField.value=new T.Texture(image)
-      tex.wrapS=T.RepeatWrapping;tex.needsUpdate=true
+      nightField.value=null
+      if(image){
+        const tex=nightField.value=new T.Texture(image)
+        tex.wrapS=T.RepeatWrapping;tex.needsUpdate=true
+      }
     }
     fieldInfo.value.set(image?height:0,drift)
   }

@@ -1,3 +1,4 @@
+import {chassis} from './workshop.js'
 import {patina,weather,platformBoard} from './weathering.js'
 import {ascent,lastLight,sweep,updraft} from './discovery.js'
 import {submerged,brine,headlight,platform} from './depths.js'
@@ -161,6 +162,7 @@ export class Night {
   }
   release(){
     this.model?.dispose();this.model=null;this.maps.clear()
+    this.base.sky?.useField?.(null,0,0,null)
   }
   coach(i){return this.map('b'+i,()=>coach(i,this.era,this.assets.cabins))}
   bay(i){
@@ -345,12 +347,17 @@ export class Night {
       const side=coachSide(this,i),near=Math.abs(z-v.z)<22
       if(night){
         v.slab(lift+.24,x-1.47,x+1.46,z,z+10.8,'#081825')
+        if(near&&lift>v.y)v.tex(chassis(this),[x-1.47,lift+.23,z],[x+1.46,lift+.23,z],[x-1.47,lift+.23,z+10.8],3,12)
         for(let dir of [-1,1]){
           v.tube([x+dir*.92,lift+.15,z+.32],[x+dir*.92,lift+.15,z+10.7],.19,'#354753')
           for(let k=0;k<3;k++)v.tube([x+dir*(.37+.119*k),lift+.12,z+.5],[x+dir*(.37+.119*k),lift+.12,z+10.3],.072,'#506371')
         }
-        for(let i=0;i<10;i++)v.tube([x-1.24,lift+.14,z+.7+i],[x+1.24,lift+.14,z+.7+i],.106,'#273b46')
-        v.slab(lift+.034,x-.78,x+.78,z+4,z+6.3,'#43535b')
+        for(let i=0;i<10;i++){
+          v.tube([x-1.24,lift+.14,z+.7+i],[x+1.24,lift+.14,z+.7+i],.096,'#192c37')
+          v.tube([x-1.24,lift+.102,z+.73+i],[x+1.24,lift+.102,z+.73+i],.017,'#698d9a')
+        }
+        v.slab(lift+.034,x-.78,x+.78,z+4,z+6.3,'#263b45')
+        for(const d of [4.13,4.23,5.92,6.02])v.tube([x-.78,lift+.005,z+d],[x+.78,lift+.005,z+d],.047,'#5a7980')
         for(let a of [z+1.92,z+8.9])v.tube([x-1.37,lift+.4,a],[x+1.37,lift+.4,a],.37,'#12212e')
       }else{
         v.slab(.012,x-1.82,x+1.78,z-.19,z+11.5,'#01050ec2')
@@ -388,6 +395,12 @@ export class Night {
     }
     for(let j of this.order(7,2,55)){
       let z=2+j*7
+      if(night&&j%3===0){
+        // A broken support at the near end of the flooded platform.
+        v.tube([2.27,0,z],[2.27,1.02,z],.29,'#233744')
+        for(let b=0;b<4;b++)v.tube([2.2+b*.04,1,z],[2.18+b*.06,1.2+.09*Math.cos(b*5),z+.06],.016,'#927764')
+        continue
+      }
       v.tube([2.27,0,z],[2.27,5.3,z],.29,'#283748')
       v.tube([2.13,0,z],[2.13,5.2,z],.042,'#6d7679')
       v.tube([2.27,.04,z],[2.27,.82,z],.35,'#19212b')

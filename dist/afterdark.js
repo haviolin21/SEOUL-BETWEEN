@@ -1,5 +1,6 @@
 import {weather,shop,parkLamp,stallType,stallNames,platformBoard} from './weathering.js'
 import {ascent,cabinPosition,rideVisibility,tentSite} from './discovery.js'
+import {chassis,partyWall} from './workshop.js'
 import {headlight} from './depths.js'
 import {detail} from './details.js'
 import {firelight} from './reveals.js'
@@ -60,6 +61,7 @@ function bus(s,b,x,z,k){
   // The chassis becomes visible when the depot is underwater.
   if(s.era===3){
     b.box(x,.23,z+5.4,2.35,.35,9.96,dark)
+    b.quad([x-1.43,.052,z+.16],[x+1.43,.052,z+.16],[x+1.43,.052,z+10.82],[x-1.43,.052,z+10.82],'#ffffff',2,chassis(s))
     for(let d of [-.84,.84])b.box(x+d,.14,z+5.1,.17,.17,9.07,iron,1)
     for(let i=0;i<7;i++)b.box(x,.076,z+1.63+i*1.28,2.49,.109,.18,iron)
     b.box(x,.022,z+5.81,1.91,.155,2.54,metal)
@@ -116,16 +118,24 @@ function terminal(s,b,z,j){
     for(let a of [-.09,.09])b.box(x+a,4.894,z+2.9,.073,.061,3.73,tube,5)
     if(s.on)s.fx.push([x,4.87,z+2.9,1.29,'#ffe6a8',.27,.51])
   }
+  const broken=s.era===3&&j%3===0
   for(let side of [x,-4.81]){
+    if(broken&&side===x){
+      b.box(x,.52,z,.41,1.04,.41,dark)
+      for(let i=0;i<4;i++)b.rod([x-.09+i*.06,1,z],[x-.12+i*.074,1.2+.09*Math.cos(i*5),z+.06],.014,iron)
+      continue
+    }
     b.box(side,2.62,z,.39,5.24,.41,'#899391',1)
     b.box(side,.48,z,.47,.96,.46,dark)
     for(let a of [.41,.63,.85])b.box(side,a,z,.48,.112,.476,'#e6a746',2)
     b.box(side,4.82,z,.57,.54,.56,iron)
   }
-  b.rod([x,3.96,z],[x-1.31,5.13,z],.09,iron)
+  if(!broken)b.rod([x,3.96,z],[x-1.31,5.13,z],.09,iron)
   const bay=s.bay(1+wrap(j-1,28))
-  b.box(x,3.11,z-.28,.97,.9,.12,dark)
-  b.sign(bay,x,2.71,z-.35,.89,.807,2)
+  if(!broken){
+    b.box(x,3.11,z-.28,.97,.9,.12,dark)
+    b.sign(bay,x,2.71,z-.35,.89,.807,2)
+  }
   if(k===1){
     for(let x of [-2.76,1.32])b.rod([x,5.3,z-.6],[x,4.45,z-.6],.033,dark)
     b.box(-.72,3.64,z-.55,5.07,1.69,.256,dark)
@@ -154,7 +164,12 @@ function alley(s,b,z,j){
     let i=shop(j,side),n=rand(676+i*137+Math.floor(j/8)*713),x=side*(4.22+(i%3)*.17)
     let h=s.era===2?6.95+n()*4:7.2+n()*5
     const col=neon[i]
-    b.box(x+side*3.25,h/2,z+3.3,6.5,h,6.6,i%2?'#535760':'#726562')
+    const depth=s.era===2?3.1+.71*(i%4):6.5
+    if(s.era===2){
+      const mat=partyWall(s,i)
+      for(const d of [-.012,6.612])b.sign(mat,x+side*.5*depth,0,z+d,depth,h,2,side<0)
+    }
+    b.box(x+side*.5*depth,h/2,z+3.3,depth,h,6.6,i%2?'#535760':'#726562')
     b.side(s.store(i),x-side*.02,.15,z,6.59,3.77,2,side>0)
     for(let y=4.37;y<h-1.65;y+=2.67){
       b.box(x-side*.065,y+1.77,z+3.3,.2,.145,6.6,iron)
