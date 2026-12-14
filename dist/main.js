@@ -122,7 +122,8 @@ function setupPlace(index=fromHash()){
   $('choose').querySelector('b').textContent=place.place
   $('area').textContent='서울, '+place.area
   $('clock').textContent=place.clock
-  $('guide').textContent=place.guide+' 아래 연도를 눌러 언제든 시간을 바꿀 수 있어요.'
+  $('guide').textContent=chapter?place.guide+' 아래 연도를 눌러 언제든 시간을 바꿀 수 있어요.':
+    '잠실철교에서 ‘직접 걷기’를 누른 뒤 2126년을 고르면 바로 시작합니다. 열차가 멎으면 왼쪽 한강을 바라보세요. 계속 걷거나 달릴 수 있어요.'
   $('nextPlace').textContent='다음 장소 · '+places[(chapter+1)%places.length].place
   for(let [i,button] of [...$('locations').children].entries()){
     if(chapter===i)button.setAttribute('aria-current','location')
@@ -239,10 +240,6 @@ function shifting(dt){
       travel.changed=true
       yearNow(3,true)
     }
-    if(v>=1){
-      arrival=time;arrivalZ=p.z
-      discovery.reset(p.z)
-    }
   }
   if(travel.gentle)$('veil').style.opacity=String(Math.sin(Math.PI*v)**2)
   if(!travel.tide&&v>=.5&&!travel.changed){
@@ -255,21 +252,26 @@ function shifting(dt){
     else if(travel.manual)train=p.z+52
     if(!travel.gentle&&chapter===0){render(false);lens.capture(world)}
   }
-  if(v>=1){
-    clearPassage()
-    if(!film&&active){
-      // Restore touch controls at arrival, including when immersion hid them.
-      immersion.wake()
-      $('finish').hidden=true
-      $('read').hidden=true
-    }
-    if(film){
-      caption();$('cinema').classList.add('arrived')
-      film.dateAt=time
-      $('eraCue').textContent=years[year]
-    }
-    else if(active)notify(years[year],1850,'eraCue')
+  if(v>=1)completePassage()
+}
+function completePassage(){
+  if(travel.tide){
+    arrival=time;arrivalZ=p.z
+    discovery.reset(p.z)
   }
+  clearPassage()
+  if(!film&&active){
+    // Restore touch controls at arrival, including when immersion hid them.
+    immersion.wake()
+    $('finish').hidden=true
+    $('read').hidden=true
+  }
+  if(film){
+    caption();$('cinema').classList.add('arrived')
+    film.dateAt=time
+    $('eraCue').textContent=years[year]
+  }
+  else if(active)notify(years[year],1850,'eraCue')
 }
 function drawScene(){
   if(!travel||travel.tide||travel.wait>0||travel.gentle){render(active&&!film&&!travel);return}
@@ -557,6 +559,23 @@ action('stay',()=>{
 action('how',()=>show('helpBox'));action('expand',fullscreen);action('sound',audio)
 action('read',read);action('recap',read);action('snap',photograph)
 $('quality').onchange=layout
+$('gentle').onchange=()=>{
+  if(chapter||!active)return
+  // A change of motion preference must not restart the camera or interrupt
+  // an active walk. Settle the wave behind the open settings dialog.
+  const settle=$('gentle').checked&&travel?.tide
+  if(film){
+    const next=viewingPace()
+    elapsed=settle?next.cut+next.crossing:retime(elapsed,pace,next)
+    pace=next
+  }
+  if(settle){
+    if(!travel.changed)yearNow(travel.to,true)
+    completePassage()
+  }
+  if(film)pose()
+  drawScene()
+}
 for(let d of document.querySelectorAll('dialog')){
   d.onclick=e=>{if(e.target.closest('.done,.close'))d.close()}
   d.onclose=()=>{

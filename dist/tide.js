@@ -50,7 +50,9 @@ export function tideState(phase,anchor=0){
 export function bridgeAim(state){
   const {t,bearing,height}=state
   const look=ease(1.52,5.65,t)
-  return {yaw:-.455+(bearing+.455)*look,tilt:-.109+look*(height+.051)}
+  // Leave space for the illuminated tower and a sliver of the railway.
+  const offset=.15*ease(4.8,8.5,t)*(1-.52*ease(9.5,13.6,t))
+  return {yaw:-.455+(bearing+.455)*look+offset,tilt:-.109+look*(height+.046)}
 }
 export function bridgeShot(t,aspect,pace){
   const start=cover(0,aspect),u=t/pace.cut

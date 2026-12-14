@@ -70,9 +70,68 @@ export function waterHeight(t,k){
   const drop=Math.max(0,t-8.41-.27*lag)
   return clamp(rise*(.92+.064*Math.sin(t*1.36+k*3.14))-.175*drop*drop,0,1)
 }
+// Bake the froth once. Coarse noise bends the liquid sheet, anisotropic
+// detail makes glints break into spray instead of drawing solid light rays.
+let foam
+function makeFroth(){
+  const w=176,h=352,tex=canvas(w,h),ctx=tex.getContext('2d')
+  const image=ctx.createImageData(w,h),pixels=image.data,r=rand(292)
+  const grid=Float32Array.from({length:65536},()=>r()-.5)
+  function noise(x,y){
+    const i=Math.floor(x),j=Math.floor(y)
+    const a=i&255,b=(i+1)&255,c=(j&255)*256,d=((j+1)&255)*256
+    let m=x-i,n=y-j
+    m*=m*(3-2*m);n*=n*(3-2*n)
+    return ((1-m)*grid[c+a]+m*grid[c+b])*(1-n)+((1-m)*grid[d+a]+m*grid[d+b])*n
+  }
+  for(let j=0,i=0;j<h;j++)for(let k=0;k<w;k++,i+=4){
+    const y=j/h,x=k/w-.5
+    const f=noise(x*5,y*6),g=noise(x*17,y*20)
+    const u=x+.2*f+.05*g+.008*noise(x*44,y*40)
+    const v=y+.065*g
+    const curtain=noise(u*19,v*8)+.53*noise(u*44,v*21)+.29*noise(u*89,v*44)
+    const grain=r()-.5,beads=noise(u*71,v*96)+.66*grain
+    const envelope=ease(0,.34,y+.27*f+.11*g)*ease(0,.09,y)*ease(0,.27,1-y)
+    const width=.21+.15*y**4+.06*Math.sin(y*8)+.14*g
+    const mist=1-ease(.01,width+.13,Math.abs(u))
+    const density=clamp(.38+.89*curtain+.27*beads+.39*g,0,1)
+    const glint=ease(.38,.7,density+.38*beads-.25*x)
+    const light=clamp(.32+.4*curtain+.47*glint+.3*grain-.23*x,0,1)
+    pixels[i]=26+211*light;pixels[i+1]=67+185*light;pixels[i+2]=96+159*light
+    pixels[i+3]=255*mist*envelope*(.1+.77*density+.19*glint)
+  }
+  ctx.putImageData(image,0,0)
+  return tex
+}
+function crestMist(v,s,col,k,height,energy,q){
+  const c=v.c,radius=col[3]*v.f/q[2]
+  foam??=makeFroth()
+  // The upward rush follows a different bend in each column. Cross-faded
+  // sheets move past each other, then collapse with the breaking crest.
+  const layers=v.economy?3:5
+  for(let j=0;j<layers;j++){
+    const phase=(s.t*(.47+.026*(k%4))+k*.73+j/layers)%1
+    const a=j*2.4+k
+    const bottom=height*(phase*.41-.24)
+    const top=height*(.53+.65*phase)
+    const foot=v.point(...streamPoint(col,s.anchor,k,bottom,s.t,a,.31))
+    const head=v.point(...streamPoint(col,s.anchor,k,top,s.t,a,.29))
+    if(!foot||!head||Math.min(head[2],foot[2])<2)continue
+    const w=radius*(1.75+.62*Math.sin(a+phase*4))*(j%2?-1:1)
+    c.save()
+    c.globalAlpha=energy*(v.economy?1:.81)*Math.sin(Math.PI*phase)**1.3
+    c.transform(w,0,foot[0]-head[0],foot[1]-head[1],head[0],head[1])
+    c.drawImage(foam,-.5,0,1,1)
+    c.restore()
+  }
+  c.globalAlpha=energy*.86
+  const reach=radius*(1+.22*Math.sin(k+s.t*3))
+  c.drawImage(foam,q[0]-reach*1.7,q[1]-reach*.86,reach*3.4,reach*.98)
+  halo(c,q[0],q[1],reach*1.75,'#99d4ee',.65,.17)
+}
 function plumes(v,s){
   const c=v.c
-  const count=v.economy?24:44
+  const count=v.economy?18:32
   c.save()
   // Mask the bridge deck where it crosses the river sightline.
   const edge=[[-3.55,180,v.z-1200],[-3.55,180,v.z+1200],[-3.55,1.2,v.z+1200],[-3.55,1.2,v.z-1200]]
@@ -97,18 +156,18 @@ function plumes(v,s){
       c.beginPath();c.ellipse(q[0],q[1],size,size*Math.min(.61,7.2/q[2]),0,0,tau);c.stroke()
     }
     if(!energy)continue
-    halo(c,q[0],q[1],col[3]*unit*2.3,'#abe7ff',.5*energy,.22)
+    crestMist(v,s,col,k,height,energy,q)
     for(let i=0;i<count;i++){
       const phase=tau*r(),offset=.1+.91*r(),top=height*(.55+.45*r())
       const start=(i%4===1?((s.t*.41+r())%1)*.89:0)*top
       const end=Math.min(top,start+top*(i%4===1?.22:1))
       const thick=unit*col[3]*(.003+.047*r()**5)
       const light=i%6===2?'#ffce99':i%3===0?'#d2f8ff':i%3===1?'#71accf':'#33749c'
-      const strength=energy*(.09+.29*r())
-      const n=v.economy?9:15
+      const strength=energy*(.06+.16*r())
+      const n=v.economy?12:18
       c.strokeStyle=light
       c.globalAlpha=strength
-      c.lineWidth=clamp(thick,.45,4)
+      c.lineWidth=clamp(thick,.42,1.55)
       c.beginPath()
       let tip
       for(let j=0;j<=n;j++){
@@ -120,7 +179,7 @@ function plumes(v,s){
       if(!tip)continue
       if(i%5===0)halo(c,tip[0],tip[1],unit*col[3]*.94,'#c4ebff',.41,1.32)
       const size=unit*col[3]
-      c.globalAlpha=Math.min(.96,strength*2.52)
+      c.globalAlpha=Math.min(.96,strength*4.37)
       c.fillStyle=light
       for(let j=0;j<6;j++){
         const drift=(r()+s.t*(.23+.21*r()))%1
@@ -132,7 +191,7 @@ function plumes(v,s){
       }
     }
     // The streaks under the spray share the point of contact with the river.
-    c.globalAlpha=energy*.11
+    c.globalAlpha=energy*.21
     for(let j=0;j<95;j++){
       const d=r()
       c.fillStyle=j%4?'#a6d6e9':'#ffc67d'
