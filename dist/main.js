@@ -1,4 +1,4 @@
-import {approach,brake,bridgeEye,bridgeAim,bridgeShot,tidePace,retime,tideState,fall,seconds as tideSeconds} from './tide.js'
+import {approach,brake,bridgeEye,bridgeAim,returnToPath,bridgeShot,tidePace,retime,tideState,fall,seconds as tideSeconds} from './tide.js'
 import {Discovery} from './discovery.js'
 import {cueProgress,rideRate} from './precursors.js'
 import {distanceLabel,guidedSpeed,stepAlong,walkingView,wheelAhead} from './route.js'
@@ -25,7 +25,7 @@ const sound=new Soundscape(),keys=new Set()
 let active=false,auto=false,run=false,first=true,year=1,bridge,time=0,train=20,step=0,count=0
 let travel=null,prev=0,drag=null,pad=null,jx=0,jy=0,direction=1,nextNote=null,elapsed=0
 let film=null,lens,origin=20,arrival=0
-let pace=OPENING,railSpeed=0
+let pace=OPENING,railSpeed=0,course=null
 const discovery=new Discovery()
 let idle=0
 function newWalk(){
@@ -123,7 +123,7 @@ function setupPlace(index=fromHash()){
   $('area').textContent='서울, '+place.area
   $('clock').textContent=place.clock
   $('guide').textContent=chapter?place.guide+' 아래 연도를 눌러 언제든 시간을 바꿀 수 있어요.':
-    '잠실철교에서 ‘직접 걷기’를 누른 뒤 2126년을 고르면 바로 시작합니다. 열차가 멎으면 왼쪽 한강을 바라보세요. 계속 걷거나 달릴 수 있어요.'
+    '잠실철교에서 ‘직접 걷기’를 누른 뒤 2126년을 고르면 바로 시작합니다. 앞으로 걸으면 시선이 한강을 향했다가 산책로로 돌아옵니다. 화면을 끌면 직접 둘러볼 수 있어요.'
   $('nextPlace').textContent='다음 장소 · '+places[(chapter+1)%places.length].place
   for(let [i,button] of [...$('locations').children].entries()){
     if(chapter===i)button.setAttribute('aria-current','location')
@@ -157,6 +157,7 @@ function yearNow(i,carry=false){
   if(chapter&&bridge.structure){bridge.structure.dispose();bridge.structure=null}
   if(bridge.era!==i)bridge.setYear(i,carry?train:null)
   if(chapter&&(night.id!==chapter||night.era!==i))night.set(chapter,i)
+  if(!carry)course=null
   year=i;arrival=time;arrivalZ=p.z
   discovery.reset(p.z);idle=0
   uiYears.forEach((btn,n)=>btn.setAttribute('aria-pressed',String(n===i)))
@@ -178,6 +179,7 @@ function updatePrelude(dt){
 }
 function clearPassage(){
   if(travel?.tide){
+    if(year!==3)course=null
     bridge.releasePast()
     p.tide=null;p.omen=0
     sound.channel()
@@ -200,6 +202,7 @@ function jump(i,manual=true){
   travel={to:i,age:0,changed:false,manual,gentle,duration,wait,omen:featured?1:0}
   if(tide){
     first=false
+    if(!film&&!auto&&!looked)course=0
     const speed=film?(origin+12)*2.58/pace.cut:Math.max(railSpeed,elapsed<1?4.6:0)
     Object.assign(travel,{tide:true,anchor:p.z,head:train,speed,lead:p.omen})
     p.tide=tideState(0,p.z)
@@ -382,6 +385,11 @@ function explore(){
   else if(chapter===1||chapter===2)arrival=time-p.since
   leaveFilm(keep);release();newWalk();first=!keep&&year===1;looked=true
   if(keep)travel.duration=tideSeconds
+  // Taking over during the shot should not strand the view on the water.
+  if(!chapter&&!$('gentle').checked){
+    looked=false
+    if(keep||year===3){course=0;arrivalZ=p.z}
+  }
   p.y=1.62;p.tilt=clamp(p.tilt,-.32,chapter===3&&year===2?1.45:chapter===1&&year===3?.88:.54)
   if(chapter===1&&year!==3)p.yaw=.19
   scheduleWalk(first?settings.walk:0)
@@ -652,19 +660,30 @@ function animate(dt){
   const guided=!p.tide&&auto&&direction===1&&!looked&&year===destinations[chapter]&&!$('gentle').checked
   const speed=guidedSpeed(age,run||down('ShiftLeft','ShiftRight'),guided)
   const oldX=p.x,oldZ=p.z
+  if(looked||auto||Math.abs(s)>.12||f<0||$('gentle').checked)course=null
+  const viewYaw=p.yaw
+  if(course!==null)p.yaw=course
   stepAlong(p,dt,f,s,speed,auto?direction:0)
+  p.yaw=viewYaw
   if(!p.tide&&auto&&!looked&&year===1&&elapsed<pace.cut&&!p.omen&&!$('gentle').checked){
     const aim=chapter===1?.22:chapter===2?-.125:chapter===3?0:elapsed<1.4?-.012:-.082
     p.yaw+=(aim-p.yaw)*(1-Math.exp(-dt*.82*ease(.25,1.76,elapsed)))
   }
   if(p.tide){
-    // Give a still viewer the same view as the film. A single drag hands
-    // control back for the rest of the walk. Never turn a manual stride.
-    if(!looked&&!drag&&!pad&&!f&&!s&&(!auto||direction===1)){
-      const aim=bridgeAim(p.tide)
-      const k=1-Math.exp(-dt*1.8)
+    // A deliberate turn or strafe always takes over from the camera.
+    if(!looked&&!drag&&(course!==null||auto&&direction===1||!pad&&!f&&!s)){
+      const aim=bridgeAim(p.tide,p.w/p.h)
+      const k=1-Math.exp(-dt*2.25)
       p.yaw+=(aim.yaw-p.yaw)*k
       p.tilt+=(aim.tilt-p.tilt)*k
+    }
+  }else if(course!==null&&year===3&&!drag){
+    const aim=returnToPath(course,Math.max(0,p.z-arrivalZ),p.w/p.h)
+    const k=1-Math.exp(-dt*3.6)
+    p.yaw+=(aim.yaw-p.yaw)*k
+    p.tilt+=(aim.tilt-p.tilt)*k
+    if(p.z-arrivalZ>=6.8&&Math.abs(p.yaw-course)<.006){
+      p.yaw=course;course=null
     }
   }else if(auto){
     if(!looked&&(elapsed>=pace.cut||p.omen>0||guided)){
@@ -692,7 +711,12 @@ function animate(dt){
   if(!travel&&discovery.tick(chapter,year,p,dt,p.velocity,$('gentle').checked,night.immersionZ??discovery.origin))
     sound.discover(chapter,p.yaw)
   step+=distance/(speed>3?1.46:.88)
-  if(step>=1){step%=1;sound.step(speed>3,count++,year===3,chapter,p.z,p.x)}
+  if(step>=1){
+    step%=1
+    const wet=year===3&&(!p.tide||p.tide.local>.24)
+    if(!chapter&&wet)bridge.footfall(p,time,p.x-oldX,p.z-oldZ,speed>3,count%2)
+    sound.step(speed>3,count++,wet,chapter,p.z,p.x)
+  }
   let y=1.62+($('bob').checked&&distance>.0001?.022*Math.sin(step*tau):0)
   p.y+=(y-p.y)*Math.min(1,dt*26)
   if(Math.floor(p.z)!==oldMetres){

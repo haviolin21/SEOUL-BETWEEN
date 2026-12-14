@@ -33,7 +33,9 @@ export const satellites=`
       vec3 surface=mix(vec3(.088,.263,.42),vec3(.95,.737,.55),stripe);
       surface+=vec3(.19,.21,.225)*smoothstep(.67,.88,stripe);
       float shadow=1.-.38*smoothstep(.22,.26,n.y)*(1.-smoothstep(.36,.41,n.y));
-      vec3 dark=vec3(.035,.081,.16)+surface*.057;
+      vec3 dark=vec3(.024,.058,.112)+surface*(.065+.055*(1.-n.z));
+      dark+=vec3(.048,.104,.143)*pow(abs(n.y),3.);
+      dark+=vec3(.064,.052,.045)*exp(-abs(n.y+.16)*8.5);
       vec3 day=surface*(.45+.85*max(0.,incidence))*shadow;
       col=mix(dark,day,sqrt(diffuse));
       col+=.19*sky+vec3(.22,.36,.48)*pow(1.-n.z,2.7);
@@ -52,6 +54,9 @@ export const satellites=`
     }
     float sunrise=exp(-abs(r-1.)*38.)*max(.04,-p.x)*eclipse.z;
     col+=vec3(1.,.66,.27)*sunrise;
+    vec2 limb=p-vec2(-.967,.253);
+    float leak=smoothstep(4.45,6.94,eclipse.w)*(1.-smoothstep(7.08,8.77,eclipse.w));
+    col+=vec3(1.,.61,.32)*leak*(.34*exp(-length(limb)*4.1)+exp(-length(limb*vec2(2.1,54.))));
     return mix(sky,col,haze*body.x);
   }
 `
@@ -98,9 +103,12 @@ function mapPlanet(shell){
       const sun=Math.max(0,Math.min(1,.31-.92*x-.25*y-.19*z))
       const energy=Math.sqrt(sun)*(.66+.6*sun)*((y+.14*z>.26&&y+.14*z<.33)?.74:1)
       const rim=(1-z)**3*(.33+sun),p=4*(j*2*r+i)
-      pixels.data[p]=14+(43+224*lace)*energy+180*rim
-      pixels.data[p+1]=32+(91+114*lace)*energy+175*rim
-      pixels.data[p+2]=55+(135+18*lace)*energy+164*rim
+      // Low grazing light reaches the night side from the inner rings.
+      const ice=(1-Math.min(sun*5,1))*(lace*.66+Math.pow(Math.abs(y),3)*.7)
+      const dustGlow=Math.exp(-Math.abs(y+.12*z)*9)
+      pixels.data[p]=6+ice*16+dustGlow*12+(43+224*lace)*energy+180*rim
+      pixels.data[p+1]=19+ice*27+dustGlow*9+(91+114*lace)*energy+175*rim
+      pixels.data[p+2]=37+ice*43+dustGlow*6+(135+18*lace)*energy+164*rim
       pixels.data[p+3]=255
     }
     ctx.putImageData(pixels,0,0)

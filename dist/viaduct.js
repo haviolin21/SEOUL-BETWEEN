@@ -209,7 +209,7 @@ function rollingStock(s,source){
   b.box(center,2,9.34,2.8,.45,18.49,black)
   b.box(center,5.17,9.34,2.8,.235,18.47,'#a3a6a3',1)
   b.side(source.side,x,1.97,.1,18.49,3.22,2)
-  const real=s.era===1&&source.assets.carriage
+  const real=(s.era===1||s.wild)&&source.assets.carriage
   for(let i=0;i<4;i++){
     let z=real?.27+i*4.6225:1.1+i*4.575
     if(real){

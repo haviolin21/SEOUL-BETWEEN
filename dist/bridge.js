@@ -1,4 +1,5 @@
-import {dusk,splitSky,surfaceWave} from './riverlight.js'
+import {ageCoach,buildShore,lastSun,projectShore,suspendedWater,deckWeather} from './jamsil.js'
+import {dusk,splitSky,surfaceWave,edgeLight} from './riverlight.js'
 import {ease} from './sequence.js'
 import {penumbra,railLight} from './discovery.js'
 import {stillness} from './precursors.js'
@@ -30,16 +31,54 @@ export class Bridge {
     if(stopped!=null){
       this.past={structure:this.structure,deck:this.deck,side:this.side,front:this.front}
     }else this.structure?.dispose()
+    this.steps=[]
     this.relic=stopped
     this.structure=null
     this.era=i;this.sky.set(i)
-    this.deck=deckMap(this.assets,i);this.side=sideTexture(i,this.assets.carriage);this.front=frontTexture(i,this.assets.cabins)
+    if(i===3){
+      this.prepareFuture(4)
+      Object.assign(this,this.future)
+      this.future=null
+    }else{
+      this.deck=deckMap(this.assets,i);this.side=sideTexture(i,this.assets.carriage);this.front=frontTexture(i,this.assets.cabins)
+      this.future=null
+    }
     this.lit=i===2?'#83fcff':'#ffad58'
     let tag=canvas(500,158),c=tag.getContext('2d')
     c.fillStyle=i===2?'#344574':'#12566a';c.fillRect(0,0,500,158)
     c.lineWidth=4;c.strokeStyle='#dce8df';c.strokeRect(6,6,488,146)
     c.textAlign='center';c.fillStyle='#e0eee4';c.font='bold 65px sans-serif';c.fillText('잠 실 철 교',250,83)
     c.font='27px sans-serif';c.fillText('JAMSIL RAILWAY BRIDGE',250,126);this.tag=tag
+  }
+  footfall(p,t,dx,dz,running,left){
+    if(this.era!==3||p.gentle)return
+    const d=Math.hypot(dx,dz)
+    if(!d)return
+    const lead=running?.77:.48,side=left?.115:-.115
+    const x=clamp(p.x+(lead*dx+side*dz)/d,L+.22,R-.26)
+    const z=p.z+(lead*dz-side*dx)/d
+    this.steps.push({x,z,time:t,strength:running?1:.73})
+    if(this.steps.length>7)this.steps.shift()
+  }
+  // Spread texture creation over the quiet lead-in, before the flash.
+  prepareFuture(stage){
+    const {daybreak,carriage,cabins}=this.assets
+    if(!this.sky.bank&&daybreak){
+      const bank=buildShore(daybreak)
+      if(bank)this.sky.setBank(bank)
+    }
+    const frame=this.future??={}
+    if(stage>=2)frame.side??=carriage?ageCoach(sideTexture(1,carriage)):sideTexture(3)
+    if(stage>=3)frame.front??=cabins?ageCoach(frontTexture(1,cabins),true):frontTexture(3)
+    if(stage>=4)frame.deck??=deckMap(this.assets,3)
+  }
+  // Integrate the slowdown. Subtracting a scaled shot time makes
+  // the birds fly backwards and then jump as the shot releases.
+  riverTime(t,still){
+    if(this.riverTick==null||t<this.riverTick)this.riverClock=t
+    else this.riverClock+=(t-this.riverTick)*(1-still)
+    this.riverTick=t
+    return this.riverClock
   }
   river(t){
     let v=this.v
@@ -56,7 +95,7 @@ export class Bridge {
     if(this.era!==3)for(let i=0;i<36;i++){
       let x=-1040+((i*91+t*16)%1220)
       v.tube([x,3.4,v.z+525],[x+4,3.4,v.z+525],1.6,'#374053')
-      v.glow(x,3.5,525,2,i%2?'#ff604e':'#ffddba',.85)
+      v.glow(x,3.5,v.z+525,2,i%2?'#ff604e':'#ffddba',.85)
     }
     if(this.era===2){
       // A low-slung ferry, cabin, windows and white wake
@@ -158,8 +197,21 @@ export class Bridge {
   }
   train(head){
     const v=this.v,A=v.z-442,B=v.z+610,car=CAR,x=3.9,base=1.97,top=5.25
-    v.panel(3.38,1,1.42,A,B,'#26323e')
-    for(let i of [0,1])v.tube([4.46+i*1.55,1.45,A],[4.46+i*1.55,1.45,B],.12,'#504b52')
+    // The deck continues under both tracks. Without the slab the Han
+    // shows between the wheels when viewed from the right rail.
+    v.slab(1.27,3.32,8.52,A,B,'#262d36')
+    v.panel(3.38,.36,1.42,A,B,'#26323e')
+    v.slab(1.42,3.24,3.64,A,B,'#565661')
+    for(let z=Math.floor(v.z/.71)*.71-35;z<v.z+36;z+=.71){
+      v.slab(1.32,3.73,6.83,z,z+.23,'#3b3d43')
+      for(let x of [4.17,5.87])v.slab(1.36,x-.19,x+.19,z,z+.22,'#171f2a')
+    }
+    for(let x of [4.17,5.87]){
+      v.panel(x,1.31,1.407,A,B,'#393138')
+      v.slab(1.405,x-.06,x+.06,A,B,'#958374')
+      v.tube([x,1.4,A],[x,1.4,B],.034,'#bbb3a3')
+    }
+    v.slab(1.416,3.77,6.8,head,head+CARS*car,'#0c1624a6')
     let list=Array.from({length:CARS},(_,i)=>head+i*car)
     list.sort((a,b)=>Math.abs(v.z-b-car/2)-Math.abs(v.z-a-car/2))
     for(let z of list){
@@ -173,9 +225,18 @@ export class Bridge {
       for(let i of [2.2,4.35,car-4.35,car-2.2]){
         const u=z+i
         v.panel(x+.16,1.58,2.04,u-.67,u+.67,'#111827')
-        for(let k=0;k<3;k++)v.disk(x+.11,1.73,u,[.33,.24,.135][k],['#0c1424','#292c34','#555761'][k])
-        v.tube([x+.08,1.71,u-.42],[x+.08,1.71,u+.4],.102,'#181e27')
-        for(let side of [-1,1])v.tube([x+.07,1.7,u],[x+.07,1.97,u+.41*side],.065,'#424451')
+        const q=v.point(x+.27,1.739,u)
+        if(!q||q[0]<-185||q[0]>v.w+185)continue
+        const w=v.f/q[2],axle=clamp((x+.27-v.x)/Math.hypot(x+.27-v.x,u-v.z),.22,1)
+        for(let k=0;k<5;k++){
+          const r=w*[.336,.31,.261,.143,.088][k]
+          v.c.fillStyle=['#68625c','#101620','#2d313c','#101522','#635d58'][k]
+          v.c.beginPath();v.c.ellipse(q[0],q[1],r*axle,r,0,0,tau);v.c.fill()
+        }
+        v.tube([x+.19,1.721,u-.42],[x+.19,1.721,u+.4],.086,'#151b24')
+        for(let side of [-1,1])v.tube([x+.17,1.72,u],[x+.17,1.98,u+.42*side],.072,'#343743')
+        v.disk(x+.14,1.723,u,.073,'#77716b',.89)
+        if(axle>.4)for(let a=0;a<tau;a+=tau/6)v.disk(x+.13,1.73+.105*Math.sin(a),u+.105*Math.cos(a),.017,'#998d7c')
       }
       v.tex(this.side,[x,top,a],[x,top,b],[x,base,a],n,2)
       if(this.past&&this.event){
@@ -298,6 +359,7 @@ export class Bridge {
     v.economy=p.economy
     v.aim(p.x,p.y,p.z,p.yaw,p.tilt,p.w,p.h)
     const s=this.event=p.tide
+    if(s&&this.era===1&&s.t>.68)this.prepareFuture(Math.min(4,Math.floor(s.t/.68)))
     if(this.past&&(!s||s.radius<=0))this.releasePast()
     const still=this.sky.still=s?.still??(this.era===1?stillness(p.omen||0):0)
     const reflected=s?Math.max(s.still*.72,s.pull):this.era===3&&this.relic==null?1-clamp(((p.since??8)-4)/4,0,1):still
@@ -321,13 +383,17 @@ export class Bridge {
       if(s?.sun)dusk(v,s)
       if(s?.open)planet2d(v,t,0,s)
       else if(still>0||this.era===3)planet2d(v,t,still)
-      if(s)splitSky(v,s)
-      this.river(s?t-s.t*Math.min(1,s.still):t)
+      if(s){splitSky(v,s);edgeLight(v,s)}
+      if(s?.open||this.era===3){
+        projectShore(v,this.sky,t,s)
+        if(this.sky.bank)lastSun(v,t,s)
+      }
+      this.river(this.riverTime(t,still))
       this.floor();this.train(this.era===3?this.relic??22:train);this.electric()
       this.railings();this.lamps()
       if(this.era===3){
         this.wild(t)
-        waterFilm(v,t,L,R,.59,s?.radius)
+        waterFilm(v,t,L,R,.59,s?.radius,true)
       }
       if(s?.sun){
         const shade=c.createLinearGradient(0,v.cy-v.f*.31,0,v.cy+v.f*.26)
@@ -335,7 +401,11 @@ export class Bridge {
         c.save();c.globalAlpha=s.sun;c.fillStyle=shade;c.fillRect(0,0,v.w,v.h);c.restore()
       }
     }
-    if(s)surfaceWave(v,s)
+    if(s){
+      surfaceWave(v,s)
+      suspendedWater(v,s)
+    }
+    if(this.era===3)deckWeather(v,p,t,this.steps)
     if(this.era===3){
       // The umbra sweeps from the opposite bank to the camera, then settles.
       const age=s?ease(7.7,11.86,s.t):p.gentle||this.relic!=null?1:clamp(((p.since??8)-1)/6,0,1)

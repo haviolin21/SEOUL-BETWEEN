@@ -68,7 +68,8 @@ export function reclaim(v,t,night=false,front=0){
   for(let i=Math.floor(v.z/3)-19;i<Math.floor(v.z/3)+20;i++){
     const r=rand(i*431+371)
     for(let side of [-1,1]){
-      let x=side*(3.1+r()*.45),z=i*3+r(),q=v.point(x,0,z)
+      const x=night?side*(3.1+r()*.45):(side>0?2.08:-3.14)+side*r()*.19
+      const z=i*3+r(),q=v.point(x,0,z)
       if(!q||q[2]<.55)continue
       let unit=v.f/q[2]
       if(q[0]<-4*unit||q[0]>v.w+4*unit)continue
@@ -84,6 +85,11 @@ export function reclaim(v,t,night=false,front=0){
     }
     const r=rand(i*11+side+231)
     let variant=Math.abs(i)%3
+    if(!night){
+      c.save();c.fillStyle='#0b211de0'
+      c.beginPath();c.ellipse(x,y,.39*u,.055*u,0,0,tau);c.fill()
+      c.restore()
+    }
     if((i+side*2)%5===0 && (night?side<0:side>0)){
       let h=u*(3.9+r()*2.9),dx=(r()-.5)*h*.4
       c.strokeStyle=night?'#172227':'#594436'
@@ -98,8 +104,21 @@ export function reclaim(v,t,night=false,front=0){
     }
     c.save();c.globalAlpha*=night?.53:1
     for(let j=0;j<4;j++){
-      let h=u*(.26+r()*.65)
-      c.drawImage(spray(j%2,'grass'),x-h+(r()-.5)*u*1.4+Math.sin(t*.8+i)*.013*u,y-h+(r()-.5)*.09*u,h*1.8,h)
+      if(night){
+        const h=u*(.26+r()*.65)
+        c.drawImage(spray(j%2,'grass'),x-h+(r()-.5)*u*1.4+Math.sin(t*.8+i)*.013*u,y-h+(r()-.5)*.09*u,h*1.8,h)
+      }else{
+        const base=side===1?2.21:-3.21
+        const root=v.point(base-side*r()*.36,.012,z-.65*j)
+        if(!root||root[2]<.73)continue
+        const unit=v.f/root[2],h=unit*(.12+r()**1.5*.52)
+        const wind=Math.sin(t*.93+z*.67)*.03
+        c.fillStyle='#091e1dc2'
+        c.beginPath();c.ellipse(root[0],root[1],h*.63,h*.074,0,0,tau);c.fill()
+        c.save();c.translate(root[0],root[1]);c.transform(1,0,wind,1,0,0)
+        c.drawImage(spray(j%2,'grass'),-h*.81,-h,h*1.62,h)
+        c.restore()
+      }
     }
     c.restore()
     if(front>0)c.restore()
@@ -107,7 +126,7 @@ export function reclaim(v,t,night=false,front=0){
 }
 
 // Reflection for the lightweight canvas path. Clip scanlines to the walk surface.
-export function waterFilm(v,t,left,right,amount,front=0){
+export function waterFilm(v,t,left,right,amount,front=0,bridge=false){
   const c=v.c,cy=v.cy,w=v.w,h=v.h
   if(cy<1||cy>=h)return
   if(!v.reflection)v.reflection=canvas(1,1)
@@ -125,12 +144,17 @@ export function waterFilm(v,t,left,right,amount,front=0){
       c.closePath();c.clip('evenodd')
     }
   }
-  c.fillStyle='#20636655';c.fillRect(0,cy,w,h-cy)
+  if(bridge){
+    const film=c.createLinearGradient(0,cy,0,h)
+    film.addColorStop(0,'#346d7755');film.addColorStop(.55,'#12384452');film.addColorStop(1,'#06152341')
+    c.fillStyle=film
+  }else c.fillStyle='#20636655'
+  c.fillRect(0,cy,w,h-cy)
   for(let j=0;j<h-cy;j+=2){
     const n=Math.cos(t+j*3.12)*Math.sin(j*.37-t*.75),a=Math.sin(j*.41+t)
-    const y=cy-j*.83+n*(4+j*.029)
+    const y=bridge?cy-j*.98+n*(2+j*.023):cy-j*.83+n*(4+j*.029)
     if(y<1)continue
-    c.globalAlpha=amount*(.91+.07*a+.11*n)*Math.min(1,j/48)
+    c.globalAlpha=amount*((bridge?.98-.43*Math.min(1,j/(.43*v.f)):.91)+.07*a+.11*n)*Math.min(1,j/48)
     c.drawImage(copy,0,y,w,3,3*a+n*3,cy+j,w,2.19)
   }
   c.restore()

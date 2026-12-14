@@ -218,12 +218,20 @@ export class Soundscape {
       this.air(343,.75,this.out,2.29)
       this.air(1634,.124,this.signal||this.out,1.73,.08)
     }
+    if(hit(9.83)){
+      this.bearing=-.47
+      this.air(369,.48,this.signal||this.out,1.61)
+      this.air(2670,.136,this.signal||this.out,1.14,.13)
+    }
     if(hit(10.08)){
       this.bearing=-1.31
       this.air(1220,.32,this.signal||this.out,1.67)
       this.air(498,.48,this.out,1.5,.12)
     }
     if(hit(11.55)){
+      this.bearing=-1.22
+      this.air(192,.47,this.signal||this.out,1.54,.13)
+      this.air(1907,.13,this.signal||this.out,1.65,.25)
       this.tone(151,.101,.75,0,.46)
       this.tone(344,.021,1.75,0,.74,this.signal)
     }

@@ -181,7 +181,8 @@ export function horizon(era,asset,daybreak){
 }
 // Screen-space rays hit a cylindrical sky and reflect off a moving river surface.
 const fragmentShader=`
-  uniform sampler2D picture;
+  uniform sampler2D picture, shore;
+  uniform float haveBank;
   uniform float yaw, focal, level, elapsed, district, era, still;
   uniform vec4 body, eclipse;
   uniform vec2 res;
@@ -288,6 +289,30 @@ const fragmentShader=`
       col+=vec3(1.,.59,.28)*silver*f*haze*eclipse.z*.93;
       col+=vec3(.58,.80,1.)*eclipse.y*(.13+.83*exp(-abs(y-.1)*4.1));
     }
+    // Register the far shore in front of the planet and behind the
+    // bridge. Apply the same angular projection to the reflected view.
+    if(district<.5&&haveBank>.5&&body.x>0.&&abs(y)<.388){
+      float az=atan(sin(a+.314),cos(a+.314));
+      float depth=abs(y);
+      float b=0.;
+      if(y<0.){
+        b=(wave(vec2(a*82.,y*530.+elapsed*.89))-.5)*(1.-still*.97);
+        az+=.012*b;
+        depth*=1.04+.22*b;
+      }
+      vec2 uv=(vec2(1092.,0.)+1059.99*vec2(az,depth))/vec2(1983.,400.);
+      vec4 town=texture2D(shore,uv);
+      float light=smoothstep(5.04,9.04,eclipse.w);
+      float glow=sin(3.14159*light);
+      vec2 spot=vec2(1085.-17.*light,369.-236.*light);
+      vec2 delta=uv*vec2(1983.,400.)-spot;
+      vec3 lantern=vec3(1.,.66,.31)*(.12+.85*glow);
+      vec3 wall=town.rgb*(1.-.52*eclipse.x);
+      wall+=lantern*exp(-length(delta*vec2(.13,.057)));
+      wall+=vec3(.32,.5,.68)*eclipse.y;
+      col=mix(col,wall,town.a*body.x*(y<0.?.43+.19*b:1.));
+      col+=lantern*exp(-length(delta*vec2(.012,.5)))*glow*.44;
+    }
     gl_FragColor=vec4(col+(noise(gl_FragCoord.xy)-.5)*.012,1.);
   }`
 export class Atmosphere{
@@ -299,6 +324,8 @@ export class Atmosphere{
     try{
       const g=new T.WebGLRenderer({canvas:target,context:gl})
       this.uniforms=Object.fromEntries(['picture','yaw','level','elapsed','focal','res','district','era','still'].map(k=>[k,{value:0}]))
+      this.uniforms.shore={value:null}
+      this.uniforms.haveBank={value:0}
       this.uniforms.body={value:new T.Vector4(0,-.922,.254,1)}
       this.uniforms.eclipse={value:new T.Vector4()}
       this.scene=new T.Scene();this.cam=new T.Camera()
@@ -309,6 +336,13 @@ export class Atmosphere{
       g.debug.onShaderError=()=>{this.gl=null}
       target.addEventListener('webglcontextlost',()=>this.gl=null)
     }catch{this.gl=null}
+  }
+  setBank(bank){
+    this.bank=bank
+    if(this.gl){
+      this.uniforms.shore.value=new T.CanvasTexture(bank)
+      this.uniforms.haveBank.value=1
+    }
   }
   set(era){
     if(this.gl){

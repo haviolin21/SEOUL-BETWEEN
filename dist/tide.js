@@ -44,21 +44,28 @@ export function tideState(phase,anchor=0){
     bearing:-.455-.467*ease(3.3,10.9,t),
     height:.139+.20*ease(3.38,7.31,t)-.085*ease(8.36,12,t),
     still:ease(.05,1.44,t)*(1-ease(8.64,11.9,t)),
-    current:ease(1.39,3.65,t)*(1-ease(9.11,11.45,t)),
+    current:ease(1.39,3.65,t)*(1-ease(10.14,12.92,t)),
     local:ease(10.5,12.22,t),arrival:ease(fall,13.4,t)}
 }
-export function bridgeAim(state){
+export function bridgeAim(state,aspect=1.5){
   const {t,bearing,height}=state
   const look=ease(1.52,5.65,t)
   // Leave space for the illuminated tower and a sliver of the railway.
-  const offset=.15*ease(4.8,8.5,t)*(1-.52*ease(9.5,13.6,t))
+  const offset=(.027+.123*ease(.54,1.33,aspect))*ease(4.8,8.5,t)*(1-.52*ease(9.5,13.6,t))
   return {yaw:-.455+(bearing+.455)*look+offset,tilt:-.109+look*(height+.046)}
+}
+// A glance over the rail must never steer a forward stride. Distance
+// releases the view only once the walker has reached the new shore.
+export function returnToPath(course,metres,aspect){
+  const end=bridgeAim(tideState(1),aspect)
+  const u=ease(0,6.8,metres)
+  return {yaw:end.yaw+(course-end.yaw)*u,tilt:end.tilt*(1-u)+.012*u}
 }
 export function bridgeShot(t,aspect,pace){
   const start=cover(0,aspect),u=t/pace.cut
   if(t<=0)return start
   const phase=(t-pace.cut)/pace.crossing
-  const s=tideState(phase),aim=bridgeAim(s)
+  const s=tideState(phase),aim=bridgeAim(s,aspect)
   const cab=ease(.03,.77,u),turn=ease(.72,1.01,u+.025*s.t)
   const sweep=ease(.1,1,phase)
   return {x:-.49*cab-.81*sweep,y:1.62-.085*cab+.23*sweep,

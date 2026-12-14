@@ -48,10 +48,10 @@ export function splitSky(v,s){
 }
 
 const columns=[
-  [-94,191,29,11],[-64,134,61,10],[-84,105,23,8],[-74,60,35,7],
-  [-42,64,16,6],[-87,18,56,11],[-52,-39,34,8],[-105,-118,49,13],
-  [-13.6,30,18,3.1],[-20.1,5.5,19,3.9],[-14,-22,13,3.1],
-  [-15,88,31,5.1],[-26,53,11,3],[-32,-65,18,5.4]
+  [-94,191,29,11],[-66,134,60,15],[-84,105,21,8],[-75,56,33,11],
+  [-42,64,14,6],[-87,18,54,11],[-52,-39,34,8],[-105,-118,49,13],
+  [-13.6,30,15,4.3],[-20.1,5.5,19,3.9],[-14,-22,13,3.1],
+  [-15,88,24,3.7],[-28,55,12,4],[-32,-65,18,5.4]
 ]
 // Water rises from fixed points on the Han. A strand is a tapered helix,
 // bending towards the same sky bearing as the planet. Its breaking end
@@ -64,11 +64,20 @@ export function streamPoint(col,z0,k,u,t,phase,offset){
   return [x+r*Math.cos(a)-pull*.33+Math.sin(phase*.3+u*9-t*.7)*width*.061,
     -5.52+h*u,z0+z+r*Math.sin(a)+pull*.19]
 }
-export function waterHeight(t,k){
+// A 12-metre crest reaches the surface well before a 60-metre one.
+// Use the very same impact time for the falling water, foam and ripples.
+export function collapse(k){
   const lag=.4+.54*Math.sin(k*3.1)+.33*Math.cos(k*7)
-  const rise=ease(1.36+lag,5.32+lag,t)
-  const drop=Math.max(0,t-8.41-.27*lag)
-  return clamp(rise*(.92+.064*Math.sin(t*1.36+k*3.14))-.175*drop*drop,0,1)
+  const release=8.37+.17*lag
+  const top=.92+.064*Math.sin(release*1.36+k*3.14)
+  const impact=release+Math.sqrt(2*columns[k][2]*top/9.81)
+  return {lag,release,top,impact}
+}
+const falls=columns.map((_,k)=>collapse(k))
+export function waterHeight(t,k){
+  const {lag,release,top}=falls[k]
+  if(t<release)return ease(1.36+lag,5.32+lag,t)*(.92+.064*Math.sin(t*1.36+k*3.14))
+  return Math.max(0,top-4.905*(t-release)**2/columns[k][2])
 }
 // Bake the froth once. Coarse noise bends the liquid sheet, anisotropic
 // detail makes glints break into spray instead of drawing solid light rays.
@@ -110,16 +119,18 @@ function crestMist(v,s,col,k,height,energy,q){
   // sheets move past each other, then collapse with the breaking crest.
   const layers=v.economy?3:5
   for(let j=0;j<layers;j++){
-    const phase=(s.t*(.47+.026*(k%4))+k*.73+j/layers)%1
+    const dt=Math.max(0,s.t-falls[k].release)
+    const flow=s.t-.83*dt*dt
+    const phase=((flow*(.47+.026*(k%4))+k*.73+j/layers)%1+1)%1
     const a=j*2.4+k
     const bottom=height*(phase*.41-.24)
     const top=height*(.53+.65*phase)
     const foot=v.point(...streamPoint(col,s.anchor,k,bottom,s.t,a,.31))
     const head=v.point(...streamPoint(col,s.anchor,k,top,s.t,a,.29))
     if(!foot||!head||Math.min(head[2],foot[2])<2)continue
-    const w=radius*(1.75+.62*Math.sin(a+phase*4))*(j%2?-1:1)
+    const w=radius*(1.44+.65*Math.sin(a+phase*4)+.24*dt)*(j%2?-1:1)
     c.save()
-    c.globalAlpha=energy*(v.economy?1:.81)*Math.sin(Math.PI*phase)**1.3
+    c.globalAlpha=energy*(v.economy?.87:.61)*Math.sin(Math.PI*phase)**1.3
     c.transform(w,0,foot[0]-head[0],foot[1]-head[1],head[0],head[1])
     c.drawImage(foam,-.5,0,1,1)
     c.restore()
@@ -146,14 +157,28 @@ function plumes(v,s){
     if(!q||q[2]<3||q[0]<-v.f||q[0]>v.w+v.f)continue
     const unit=v.f/q[2],r=rand(2111+k*617)
     const energy=s.current*ease(.015,.23,height)
-    const crest=Math.max(0,s.t-9.68-.13*Math.cos(k*4.2))
-    const ripple=clamp(1-crest*.8,0,1)*s.current
-    c.lineWidth=clamp(unit*.03,.6,2)
-    for(let j=0;j<6;j++){
-      const size=unit*col[3]*(1+j*.24+crest*3)
-      c.globalAlpha=ripple*(.4-.055*j)
+    const delta=s.t-falls[k].impact
+    const after=Math.max(0,delta)
+    const pulse=ease(-.34,.12,delta)*(1-ease(.12,1.58,delta))
+    const radius=unit*col[3]
+    // A breaking crest throws out a broad fan, leaving only drifting mist.
+    if(pulse>0){
+      c.globalAlpha=pulse*s.current*.87
+      const size=radius*(1.3+after*1.7)
+      halo(c,q[0],q[1],size*1.87,'#c6f0ff',.7,.21)
+      for(let j=-2;j<=2;j++){
+        const h=radius*(.63+.44*Math.abs(Math.sin(j*4+k))+.26*after)
+        const x=q[0]+j*size*.35
+        c.drawImage(foam,x-size*.6,q[1]-h*.88,size*1.2,h)
+      }
+    }
+    c.lineWidth=clamp(unit*.03,.6,1.7)
+    for(let j=0;j<5;j++){
+      const size=radius*(.71+j*.28+after*2.74+Math.sin(s.t*2.2+k)*.052)
+      c.globalAlpha=s.current*(1-ease(.3,2.09,after))*(.18-.028*j+.27*pulse)
       c.strokeStyle=j%2?'#b3dffa':'#ffdeb1'
-      c.beginPath();c.ellipse(q[0],q[1],size,size*Math.min(.61,7.2/q[2]),0,0,tau);c.stroke()
+      const turn=k+j*.52+s.t*.29
+      c.beginPath();c.ellipse(q[0],q[1],size,size*Math.min(.61,7.2/q[2]),0,turn,turn+4.85);c.stroke()
     }
     if(!energy)continue
     crestMist(v,s,col,k,height,energy,q)
@@ -226,6 +251,34 @@ function spray(v,s){
     c.fillStyle=g;c.beginPath();c.ellipse(a,b,k,k*(1+dt*.81),phase*.015,0,tau);c.fill()
     c.fillStyle='#fff6d7';c.beginPath();c.arc(a-.53*k,b-.43*k,k*.21,0,tau);c.fill()
     if(k>3)halo(c,a-.51*k,b-.43*k,k*2,'#fff4d9',.53)
+  }
+  c.restore()
+}
+
+// Light leaks around the sunlit limb for just one beat. Angle and size
+// follow the same projected sphere as the foreground arc, even on a pan.
+export function edgeLight(v,s){
+  const k=ease(4.45,6.94,s.t)*(1-ease(7.08,8.77,s.t))
+  if(!k)return
+  const q=v.point(v.x+100*Math.sin(s.bearing),v.y+100*s.height,v.z+100*Math.cos(s.bearing))
+  if(!q||q[2]<44)return
+  const r=v.f*28.1*s.planet/q[2],x=q[0]-.967*r,y=q[1]-.253*r,c=v.c
+  if(x< -r||x>v.w+r)return
+  c.save();c.globalCompositeOperation='screen'
+  halo(c,x,y,r*.97,'#ff943c',.52*k)
+  halo(c,x,y,r*.32,'#ffe4b0',.84*k,.74)
+  halo(c,x,y,r*.09,'#fffbe2',k)
+  halo(c,x,y,r*1.21,'#ffd293',k*.62,.017)
+  halo(c,x,y,r*.57,'#ffeba4',k*.38,.078)
+  // The scattered light has a wider reflection in the foreground.
+  const h=Math.max(0,Math.min(v.h-v.cy,.53*v.f)),rng=rand(461)
+  for(let i=0;i<230;i++){
+    const u=rng(),span=(.022+.125*u)*v.f
+    const drift=.18*Math.sin(s.t*.89+i)+rng()+rng()-1
+    const z=u*h,shimmer=.5+.5*Math.sin(s.t*2.1+i*3.9)
+    c.fillStyle=i%4?'#ffa760':'#ffdda8'
+    c.globalAlpha=k*(.07+.41*shimmer)*(1-u*.61)
+    c.fillRect(x+drift*span,v.cy+z,1+span*rng()*.35,.63+u)
   }
   c.restore()
 }
