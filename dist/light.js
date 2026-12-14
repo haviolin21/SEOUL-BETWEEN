@@ -6,7 +6,7 @@ export const vertex=`
   varying vec3 wp, N, base;
   varying float style;
   varying vec2 st;
-  uniform float clock,age,district,fold,pass,omen;
+  uniform float clock,age,district,fold,pass,omen,sway;
   void main(){
     vec4 p=modelMatrix*vec4(position,1.);
     if(finish>2.5 && finish<3.5){
@@ -17,13 +17,17 @@ export const vertex=`
     vec3 worldNormal=mat3(modelMatrix)*normal;
     bool future=age>1.5 && age<2.5;
     bool inMirror=pass>.5 && pass<1.5 && abs(age-1.)<.1 && omen>0.;
-    if(district>2.5 && (future || inMirror)){
+    if(district>2.5 && (future || inMirror || fold<.99999)){
       // Roll the entire street around a horizontal axis ahead of the viewer.
       float k=inMirror?smoothstep(.0,.86,omen):smoothstep(0.,1.,fold);
       float edge=cameraPosition.z-10.-(1.-k)*62.;
       float bend=clamp((edge-p.z)/15.,0.,3.141593);
       float beyond=max(0.,edge-p.z-47.12389);
       if(bend>0.){
+        float movement=sway*sin(clock*1.9+p.z*.59)*smoothstep(.03,.91,bend);
+        // Flexible wires and cantilevered signs move about their attachments.
+        if(finish>6.5)p.x+=.21*movement*(1.-uv.y);
+        else if(finish>5.5)p.x+=.19*movement*max(0.,7.3-p.y);
         p.z=edge-(15.-p.y)*sin(bend)+beyond;
         p.y=15.-(15.-p.y)*cos(bend);
         worldNormal.yz=mat2(cos(bend),sin(bend),-sin(bend),cos(bend))*worldNormal.yz;
@@ -225,7 +229,8 @@ export const nocturne=`
     if(style>.5&&style<1.5)col+=bulb*(.19+noise)*rim*reach*(old?.18:1.);
     if(style>1.5&&style<2.5)col=base*s.rgb*(old?.58:1.08)*(.97+noise*.48);
     if(style>2.5&&style<3.5)col*=old?1.19:.68;
-    if(style>4.5)col=base*s.rgb*(old?.29:1.55);
+    if(style>4.5&&style<5.5)col=base*s.rgb*(old?.29:1.55);
+    if(style>6.5)col=base*s.rgb*(old?.37:1.1);
     if(ground){
       vec2 uv=gl_FragCoord.xy/dims;
       uv.y=2.*level-uv.y;
@@ -250,6 +255,8 @@ export const nocturne=`
       col+=vec3(.32,.126,.031)*wake*reach;
     }
     if(terminal && omen>0.){
+      float cutoff=.11+(6.-floor((z-1.4)/7.))*.09;
+      col*=1.-smoothstep(cutoff,cutoff+.12,omen)*(style>4.5?.98:.49);
       col*=mix(vec3(1.),vec3(.47,.93,1.24),smoothstep(.05,.96,omen));
       float caustic=abs(.5*sin(z*1.4+clock*2.+x)+.5*cos(x*2.5+clock+y));
       col+=vec3(.12,.36,.39)*pow(caustic,9.)*omen*omen;
@@ -259,7 +266,7 @@ export const nocturne=`
       col+=vec3(1.,.52,.22)*glow*(.046+.095*s.rgb+.025*rim);
     }
     if(ground && !terminal && !park && age>1.5 && !old && y>.095){
-      col=mix(col,vec3(.075,.17,.22)*(.92+noise),smoothstep(.09,1.8,y));
+      col=mix(col,base*s.rgb*vec3(.29,.55,.66)*(.91+noise)+bulb*reach*.22,smoothstep(.09,1.8,y));
       col+=vec3(.15,.89,1.)*(1.-smoothstep(.019,.053,abs(x)))*step(.44,fract(y*.22));
     }
     if(!terminal && !park && age>1.5 && !old){
@@ -272,7 +279,7 @@ export const nocturne=`
       float fan=x*.58+y*.23-z*.31+.11*sin(clock*.61+y*.59);
       float beam=pow(max(0.,.52+.26*cos(2.12*fan)+.22*cos(4.69*fan+clock*.41)),4.);
       col+=vec3(.037,.122,.147)*beam*smoothstep(0.,7.,d);
-      col=mix(col,vec3(.027,.165,.194),.13*(1.-exp(-d*.128)));
+      col=mix(col,vec3(.027,.165,.194),.32*(1.-exp(-d*.12)));
     }
     if(old && terminal && y>2.){
       col+=vec3(.042,.137,.161)*smoothstep(2.,5.,y);

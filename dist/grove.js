@@ -79,7 +79,7 @@ export function reclaim(v,t,night=false){
   for(let {q:[x,y,d],unit:u,i,side} of order){
     const r=rand(i*11+side+231)
     let variant=Math.abs(i)%3
-    if((i+side*2)%5===0){
+    if((i+side*2)%5===0 && (night?side<0:side>0)){
       let h=u*(3.9+r()*2.9),dx=(r()-.5)*h*.4
       c.strokeStyle=night?'#172227':'#594436'
       c.lineWidth=.16*u;c.beginPath();c.moveTo(x,y);c.lineTo(x+dx,y-h*.52);c.lineTo(x+dx*.8,y-h*.78);c.stroke()

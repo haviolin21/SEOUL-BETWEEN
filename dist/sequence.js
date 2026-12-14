@@ -35,6 +35,23 @@ export function busClock(t,pace=OPENING){
   // The departure chime precedes the first movement of the coach.
   return Math.max(0,t-pace.cut*.20)*3.45/(pace.cut*.8)
 }
+// Where the guided walk settles. Manual view input takes precedence.
+export function arrivalView(id,z,age){
+  const rise=ease(4,10,age)
+  switch(id){
+    case 0:return {yaw:-.922,tilt:.205}
+    case 1:return {yaw:.57+.45*rise,tilt:.21+.57*rise}
+    case 2:return {yaw:-.56-.76*ease(22,32,z),tilt:-.02+.49*ease(0,3,age)}
+    case 3:return {yaw:0,tilt:.28+.88*ease(0,5,age)}
+  }
+}
+// Progress since the change of year in film mode. Holding at the end keeps
+// the firework clock running without starting a second ticket passage.
+export function revealAge(id,t,pace,held=0){
+  const start=pace.cut+pace.crossing*.5
+  const span=id===1?10.25:12
+  return span*Math.max(0,Math.min(1,(t-start)/(pace.length-start)))+held
+}
 export function shot(id,t,aspect,reduced,pace=OPENING){
   const {cut,crossing,length}=pace
   const start=cover(id,aspect),portrait=aspect<1
@@ -49,8 +66,8 @@ export function shot(id,t,aspect,reduced,pace=OPENING){
       // Hold that framing until the captured frame has been fully released.
       const sweep=reduced?1:ease(cut+crossing,length-1.64,t)
       return {x:-.52*u-.74*sweep,y:1.62+.012*u+.32*sweep,z:0,
-        yaw:after?mix(-.50,portrait?-.945:-.896,sweep):mix(mix(start.yaw,.18,u),-.922,turn),
-        tilt:after?.094+.08*sweep:mix(mix(start.tilt,.049,u),-.116,turn)}
+        yaw:after?mix(portrait?-.89:-.785,-.922,sweep):mix(mix(start.yaw,.18,u),-.922,turn),
+        tilt:after?.156+.058*sweep:mix(mix(start.tilt,.049,u),-.116,turn)}
     }
     case 1:{
       // Follow the departing coach, then return to the puddles on the platform.
@@ -58,14 +75,16 @@ export function shot(id,t,aspect,reduced,pace=OPENING){
       const turn=after?0:ease(cut*.46,cut*.86,t)
       const bearing=mix(start.yaw,.57,u)
       return {x:.80*u-.28*turn,y:1.62-.06*u-.23*v,z:3.4*u,
-        yaw:mix(bearing,portrait?.037:.105,turn)+.23*v,tilt:.062+.017*pan-.157*turn+.276*v}
+        yaw:after?.48+.55*v:mix(bearing,portrait?.037:.105,turn),
+        tilt:after?.1+.78*ease(.13,.96,v):.062+.017*pan-.157*turn}
     }
     case 2:
-      return {x:-1.34*u,y:1.62+6.3*v,z:6.8*u,yaw:mix(start.yaw,-.33,pan)-.045*v,tilt:.084+.153*pan-.055*v}
+      return {x:-1.34*u,y:1.62+6.3*v,z:6.8*u,yaw:mix(start.yaw,-.33,pan)+.84*Math.sin(Math.PI*ease(.015,.79,t/cut))**2-.045*v,
+        tilt:.084+.153*pan-.055*v}
     case 3:{
       const down=ease(.06*cut,.44*cut,t),up=ease(.90*cut,cut+.45*crossing,t)
       return {x:-.34*pan,y:1.62-.94*down+.97*up,z:0,yaw:mix(start.yaw,0,pan),
-        tilt:.077-.32*down+.383*up+(portrait?.58:.39)*v}
+        tilt:.077-.32*down+.383*up+(portrait?1.06:1.19)*v}
     }
   }
 }

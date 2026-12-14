@@ -2,7 +2,7 @@ import {cueProgress,rideRate} from './precursors.js'
 import {Journal,initImmersion} from './walk.js'
 import {flood,carnival,press} from './reveals.js'
 import {WalkTimer,advance,remap,preferences,tours} from './tempo.js'
-import {OPENING,FOLLOWING,ROUTE,ease,cover,trainOrigin,orderFrom,destinations,firstTrain,busClock,shot} from './sequence.js'
+import {OPENING,FOLLOWING,ROUTE,ease,cover,trainOrigin,orderFrom,destinations,firstTrain,busClock,shot,revealAge,arrivalView} from './sequence.js'
 import {Passage} from './singularity.js'
 import {Bridge} from './bridge.js'
 import {years,clamp,tau} from './horizon.js'
@@ -72,9 +72,24 @@ function notify(text,ms=3300,id='notice'){
   clearTimeout(notices.get(id));notices.set(id,setTimeout(()=>{el.classList.remove('show');el.textContent=''},ms))
 }
 function render(markers){
+  p.since=time-arrival
+  // Use the same animation keyframes at 52, 72 and 92 seconds. A faster
+  // tour must still reach the underside of the bus and release the ticket.
+  if(film&&(chapter===1||chapter===2)&&year===destinations[chapter]){
+    const held=elapsed>=pace.length?Math.max(0,time-(film.holdAt??=time)):0
+    p.since=revealAge(chapter,elapsed,pace,held)
+  }
+  p.gentle=$('gentle').checked
+  p.story=!!film
+  p.crossing=!!travel
+  p.walking=active&&!film
   if(chapter){
-    p.since=time-arrival
-    p.fold=travel&&!travel.gentle&&year===2&&travel.to===2?clamp((travel.age-.5)*2,0,1):1
+    p.fold=1
+    if(chapter===3&&travel&&!travel.gentle){
+      // The bend begins at the vanishing point and continues across the year change.
+      if(travel.to===2)p.fold=clamp((travel.age-.09)/.91,0,1)
+      else if(year===2)p.fold=1-clamp(travel.age*2,0,1)
+    }
     night.render(p,time,markers,active?busClock(elapsed,pace):0)
   }
   else bridge.render(p,time,train,markers)
@@ -114,8 +129,8 @@ function frameCover(){
   let a=p.w/p.h
   Object.assign(p,cover(chapter,a))
   if(year===3&&!chapter){p.yaw=a<.9?-.94:-.75;p.tilt=.135}
-  if(year===2&&chapter===3)p.tilt=a<.9?.54:.34
-  if(year===3&&chapter===1){p.yaw=.76;p.tilt=.27;p.z=3.41;p.x=.51}
+  if(year===2&&chapter===3)p.tilt=a<.9?.76:.58
+  if(year===3&&chapter===1){p.yaw=.64;p.tilt=.38;p.z=3.41;p.x=.51}
   if(year===0&&chapter===2)p.tilt=.17
   origin=train=trainOrigin(a)
 }
@@ -163,7 +178,7 @@ function beginCrossing(){
   const {duration,gentle}=travel
   p.omen=travel.omen
   if(!gentle){
-    if(chapter<2){render(false);lens.capture(world)}
+    if(chapter===0){render(false);lens.capture(world)}
     document.body.classList.add('crossing')
   }
   if(active&&!gentle)sound.shift(duration,chapter)
@@ -183,6 +198,7 @@ function shifting(dt){
   if(v>=.5&&!travel.changed){
     travel.changed=true
     yearNow(travel.to)
+    if(!film&&(chapter===3&&year!==2||chapter===1&&year!==3))p.tilt=clamp(p.tilt,-.42,.34)
     if(film)pose()
     else if(!active)frameCover()
     else if(year===3)train=p.z+19
@@ -191,7 +207,11 @@ function shifting(dt){
   }
   if(v>=1){
     clearPassage()
-    if(film){caption();$('cinema').classList.add('arrived')}
+    if(film){
+      caption();$('cinema').classList.add('arrived')
+      film.dateAt=time
+      $('eraCue').textContent=years[year]
+    }
     else if(active)notify(years[year],1850,'eraCue')
   }
 }
@@ -200,13 +220,13 @@ function drawScene(){
   const t=travel.age
   if(chapter===0)lens.draw(c,p.w,p.h,t)
   else if(chapter===1){
-    if(travel.changed){render(false);lens.capture(world)}
+    render(false);lens.capture(world)
     flood(c,p.w,p.h,lens.frame,t)
   }
   else{
     render(false)
     if(chapter===2)carnival(c,p.w,p.h,t,bridge.v.point(-10.8,9.2,34))
-    else{if(t<.5)lens.capture(world);press(c,p.w,p.h,t,lens.frame)}
+    else press(c,p.w,p.h,t)
   }
 }
 function syncURL(i){
@@ -243,7 +263,7 @@ function sceneAt(i,continuous=false){
   pace=i===0?OPENING:FOLLOWING
   const clock=id===chapter&&!travel&&year===1?time:0
   syncURL(id)
-  film.index=i;film.done=false;film.fade=0
+  film.index=i;film.done=false;film.fade=0;film.dateAt=Infinity;film.holdAt=null
   immersion.wake()
   setupPlace(id)
   time=arrival=clock;p.rideTime=clock
@@ -268,6 +288,7 @@ function beginFilm(id=chapter){
 function finishFilm(){
   immersion.wake()
   film.done=true
+  $('eraCue').classList.remove('show')
   pauseFilm(true)
   $('pause').hidden=true
   $('skip').firstChild.nodeValue='다시 보기 '
@@ -286,6 +307,7 @@ function skip(){
 function leaveFilm(){
   if(!film)return
   film=null
+  $('eraCue').classList.remove('show')
   immersion.wake()
   sound.channel();sound.pause(false)
   $('cinema').hidden=true
@@ -295,8 +317,9 @@ function leaveFilm(){
 }
 function explore(){
   if(travel)yearNow(travel.to)
+  else if(chapter===1||chapter===2)arrival=time-p.since
   leaveFilm();release();first=year===1;looked=true
-  p.y=1.62;p.tilt=clamp(p.tilt,-.32,.31)
+  p.y=1.62;p.tilt=clamp(p.tilt,-.32,chapter===3&&year===2?1.45:chapter===1&&year===3?.88:.54)
   if(chapter===1&&year!==3)p.yaw=.19
   scheduleWalk(first?settings.walk:0)
   walk(false);prev=performance.now()
@@ -322,6 +345,8 @@ function playShot(dt){
   $('locations').style.setProperty('--progress',Math.min(1,seconds/view.length))
   storyBeat()
   const last=film.index===film.order.length-1
+  const held=time-film.dateAt
+  $('eraCue').classList.toggle('show',held>=.25&&held<2.45&&!travel)
   if(elapsed>=pace.length&&last){render(false);finishFilm();return true}
   // A held view keeps the water, rain, rides and soundscape alive. A manual
   // pause still suspends everything. Re-enabling auto advance fades from here.
@@ -515,7 +540,7 @@ world.onpointerdown=e=>{
 world.onpointermove=e=>{
   if(e.pointerId!==drag?.id)return
   let s=1.28/Math.min(p.w,p.h)
-  p.yaw-=(e.clientX-drag.x)*s;p.tilt=clamp(p.tilt+(e.clientY-drag.y)*s*.72,-.42,.42)
+  p.yaw-=(e.clientX-drag.x)*s;p.tilt=clamp(p.tilt+(e.clientY-drag.y)*s*.72,-.42,chapter===3&&year===2?1.45:chapter===1&&year===3?.94:.54)
   drag.x=e.clientX;drag.y=e.clientY;looked=true
 }
 world.onlostpointercapture=()=>drag=null
@@ -546,13 +571,14 @@ function animate(dt){
     p.x+=(-1.02-p.x)*(1-Math.exp(-dt*.63))
     if(!looked&&(elapsed>=pace.cut||p.omen>0)){
       let a=direction<0?-Math.PI+.23:chapter?.063-.14*Math.sin(elapsed*.31):-.24-.19*Math.sin(elapsed*.184)
-      const look=direction===1&&year===destinations[chapter]&&time-arrival<6.6&&!$('gentle').checked
-      if(look)a=[-.918,.83,-.36,0][chapter]
+      const look=direction===1&&year===destinations[chapter]&&(time-arrival<12||chapter===0)&&!$('gentle').checked
+      const focus=look?arrivalView(chapter,p.z,time-arrival):null
+      if(focus)a=focus.yaw
       // Automatic walk can frame the cue. Dragging or walking directly
       // always leaves the camera in the visitor's hands.
       const guide=direction===1&&year===1?ease(.0,.58,p.omen):0
       a+=guide*([-.923,.36,-.68,0][chapter]-a)
-      const aim=look?[.14,.26,.2,.42][chapter]:.012+guide*[-.13,-.13,.18,-.19][chapter]
+      const aim=focus?focus.tilt:.012+guide*[-.13,-.13,.18,-.19][chapter]
       const k=1-Math.exp(-dt*(look||guide?1.62:.73))
       p.yaw+=(a-p.yaw)*k
       p.tilt+=(aim-p.tilt)*k
@@ -563,6 +589,19 @@ function animate(dt){
     p.z+=d*(f*Math.cos(p.yaw)-s*Math.sin(p.yaw))
   }
   p.x=clamp(p.x,-3.04,1.97)
+  // A runner can arrive before the clock changes. Settle the camera even
+  // when the automatic walk has already stopped, unless the visitor looked around.
+  if(ended&&!looked&&!auto&&!drag&&!f&&!s&&!$('gentle').checked){
+    const age=time-arrival
+    if(year===destinations[chapter]||p.omen>0){
+      const k=1-Math.exp(-dt*1.66),future=year===destinations[chapter]
+      const focus=future?arrivalView(chapter,p.z,age):{
+        yaw:[-.922,.26,-.68,0][chapter],tilt:[-.11,-.085,.19,-.18][chapter]
+      }
+      p.yaw+=k*(focus.yaw-p.yaw)
+      p.tilt+=k*(focus.tilt-p.tilt)
+    }
+  }
   if(p.z>=ROUTE&&!ended){
     p.z=ROUTE;walk(false);ended=true;immersion.wake()
     notify(timer.pending?'산책로 끝입니다. 잠시 머물면 '+years[destinations[chapter]]+'년으로 이동합니다.':'산책을 마쳤습니다. 다른 장소를 골라 보세요.',3100)
@@ -581,10 +620,10 @@ function animate(dt){
   }
   journal.pass(info().notes,p.z,year)
   const nearby=info().notes.find(n=>Math.abs(n.at-p.z)<4.5)
-  if(nearby&&nearby!==nextNote)immersion.wake()
+  if(nearby&&nearby!==nextNote&&!travel&&!p.omen)immersion.wake()
   nextNote=nearby
   $('finish').hidden=!ended||!!nextNote
-  $('read').hidden=!nextNote
+  $('read').hidden=!nextNote||!!p.omen||!!travel
   elapsed+=dt
   if(first)storyBeat()
   else if(!timer.pending&&!chapter&&year!==3){
@@ -625,11 +664,11 @@ function tick(now){
 }
 async function init(){
   // The new photographic maps are optional. A failed download leaves the original materials intact.
-  const [sky,road,concrete,daybreak,carriage,cabins,windows,coach]=await Promise.all([
+  const [sky,road,concrete,daybreak,carriage,cabins,windows,coach,fair]=await Promise.all([
     ...['sky','asphalt','concrete'].map(load),
-    ...['daybreak','carriage','cabins','windows','coach'].map(file=>load(file).catch(()=>null))
+    ...['daybreak','carriage','cabins','windows','coach','fair'].map(file=>load(file).catch(()=>null))
   ])
-  bridge=new Bridge(c,{sky,road,concrete,daybreak,carriage,cabins,windows,coach})
+  bridge=new Bridge(c,{sky,road,concrete,daybreak,carriage,cabins,windows,coach,fair})
   lens=new Passage(bridge.sky)
   night=new Night(bridge)
   setupPlace();layout()

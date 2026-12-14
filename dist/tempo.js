@@ -10,9 +10,9 @@ function plan(openCut,openLength,nextCut,nextLength){
 export const tours={
   [duration]:{opening:OPENING,following:FOLLOWING,total:duration},
   72:plan(10,21,7.5,17),
-  92:plan(12,26,10,22)
+  92:plan(10,26,8.5,22)
 }
-export const defaults={walk:15,tour:72,next:true}
+export const defaults={walk:15,tour:92,next:true}
 export function preferences(value){
   const walk=value?.walk,tour=value?.tour
   return {walk:[0,7,15,30].includes(walk)?walk:defaults.walk,

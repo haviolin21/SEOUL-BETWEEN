@@ -1,3 +1,5 @@
+import {headlight} from './depths.js'
+import {detail} from './details.js'
 import {firelight} from './reveals.js'
 import * as T from './vendor/three.module.min.js'
 import {Batch,Stage} from './mesh.js'
@@ -10,7 +12,7 @@ const neon=['#ff7656','#62d4ed','#ffa949','#f5899f','#59e6ce','#ffcf70','#94baf6
 const wrap=(v,n)=>(v%n+n)%n
 function cable(b,x,z,l,y,drop){
   let point=k=>[x,y-drop*Math.sin(Math.PI*k/10),z+l*k/10]
-  for(let i=0;i<10;i++)b.rod(point(i),point(i+1),.023,dark,0,4)
+  for(let i=0;i<10;i++)b.rod(point(i),point(i+1),.023,dark,6,4)
 }
 export function coachSide(s,index){
   if(s.assets.coach&&(s.era===1||s.era===3))return s.map('express',()=>{
@@ -64,6 +66,13 @@ function bus(s,b,x,z,k){
   }
   for(let a of [z+1.87,z+8.61]){
     b.rod([x-1.68,.53,a],[x-1.35,.53,a],.54,'#101016',0,16)
+    const tyre=detail(s,'tyre')
+    b.rod([x+1.35,.53,a],[x+1.68,.53,a],.54,'#101016',0,16)
+    b.rod([x-1.55,.43,a],[x+1.55,.43,a],.134,dark,1,8)
+    if(tyre){
+      for(let sign of [-1,1])b.side(tyre,x+1.692*sign,-.005,a-.555,1.11,1.125,2)
+      continue
+    }
     for(let i=0;i<3;i++){
       let radius=[.51,.34,.16][i]
       b.side(s.map('tyre'+i,()=>{
@@ -167,7 +176,7 @@ function alley(s,b,z,j){
     }
     if(i%3===0)for(let k=0;k<3;k++){
       let point=t=>[x-2*x*t,7.47-2.04*Math.sin(t*Math.PI)+.19*k,z+.7+t*(3+2*k)]
-      for(let l=0;l<10;l++)b.rod(point(l*.1),point(l*.1+.1),.022,dark,0,4)
+      for(let l=0;l<10;l++)b.rod(point(l*.1),point(l*.1+.1),.022,dark,6,4)
     }
     if(i%3===1){
       b.box(x-side*.32,4.52,z+1.11,.51,.79,1.22,metal)
@@ -176,7 +185,7 @@ function alley(s,b,z,j){
     let X=x-side*1.34,Z=z+1.45,Y=3.2+(i%3)*.42
     for(let y of [Y+.3,Y+2.91])b.box(x-side*.74,y,Z,1.55,.087,.087,metal,1)
     b.box(X,Y+1.67,Z,1.05,3.43,.29,iron,1)
-    for(let k of [-1,1])b.sign(s.sign(i),X,Y,Z+.151*k,1.032,3.35,2,k===1)
+    for(let k of [-1,1])b.sign(s.sign(i),X,Y,Z+.151*k,1.032,3.35,7,k===1)
     if(s.on){
       s.fx.push([X,Y+1.63,Z,1.63,col,.32,1.89])
       s.fx.push([side*2.9,2.51,z+3.3,2.18,col,.17,.87])
@@ -226,9 +235,10 @@ function park(s,b,z,j){
     b.sign(s.store(2),-5.94,.044,z-1.624,3.51,1.97,2)
     b.sign(s.banner('어린이대공원','#783231','#ffe5b1',62),-5.94,2.06,z-1.629,3.61,.78,2)
     b.box(-5.94,2.89,z,3.93,.23,3.71,iron)
+    if(s.era===0)b.sign(s.banner('2000. 05. 05    어린이날','#802624','#ffeebe',44),-5.94,.16,z-1.66,2.98,.55,2)
   }
 }
-function rides(stage,b,z){
+function rides(stage,b,z,s){
   const x=-10.8,H=9.2,R=7.8
   for(let side of [-1,1])for(let depth of [-1.44,1.44]){
     b.rod([x+4.12*side,0,z+depth],[x,H,z+depth],.213,metal)
@@ -258,6 +268,8 @@ function rides(stage,b,z){
       for(let j of [-1,0,1])box.box(j*.46,-.49,0,.053,.52,1.09,iron)
       box.rod([0,0,-.76],[0,0,.76],.072,metal)
       box.box(0,-.137,0,.1,.27,.15,dark)
+      const cabin=detail(s,'cabin')
+      if(cabin)for(let k of [-1,1])box.sign(cabin,0,-1.46,k*.611,1.31,1.58,2,k===1)
       box.finish()
     }
   }
@@ -280,10 +292,23 @@ function rides(stage,b,z){
     for(let k=1;k<5;k++){
       spin.rod(polar(i+k/5,4.411,3.31),polar(i+k/5,4.46,3.31),.028,gold,5,5)
     }
+    const crest=detail(s,'crown')
+    if(crest)spin.quad(polar(i,4.54,3.98),polar(i+1,4.54,3.98),polar(i+1,4.54,3.17),polar(i,4.54,3.17),'#fff5e9',2,crest)
     if(i%2)continue
     const horse=(n,y,offset=0)=>polar(i+n,3.61+offset,y)
     spin.rod(horse(0,.4),horse(0,3.66),.037,gold,2)
     const h=1.41+.13*Math.cos(i),body=i%3?cream:'#c4855d'
+    const stallion=detail(s,'horse')
+    if(stallion){
+      // Texture each side of the carved body while keeping the sculpted pole, legs and saddle.
+      for(const k of [-1,1]){
+        const pt=(a,y)=>horse(a,y,k*.218+.099)
+        spin.quad(pt(-1.04,h+.729),pt(.93,h+.729),pt(.93,h-.57),pt(-1.04,h-.57),'#fff5e5',2,stallion)
+      }
+      spin.rod(horse(-.59,h),horse(.32,h),.162,body,1,10)
+      spin.rod(horse(.26,h),horse(.47,h+.454),.15,body,1,9,.089)
+      continue
+    }
     const mane=i%3?'#805139':'#ebc898'
     const saddle=i%4?'#942d23':'#19506a'
     spin.rod(horse(-.56,h),horse(.29,h),.204,body,1,9,.19)
@@ -349,13 +374,13 @@ export class AfterDark extends Stage{
     super(s.base.sky.gl,s.assets,s.era,s.id)
     this.deck=new T.Group();this.scene.add(this.deck)
     const floor=new Batch(this,this.deck),pic=ground(s)
-    if(s.id===3&&s.era===2){
+    if(s.id===3){
       // Subdivide the road so it follows the same arc as the buildings.
       for(let z=-108;z<180;z+=3){
         floor.quad([-5,0,z+3],[5,0,z+3],[5,0,z],[-5,0,z],'#ffffff',4,pic,1,.25)
         const uv=floor.trays.get(pic).uv
         for(let k=uv.length-7;k<uv.length;k+=2)uv[k]+=z/12
-        for(let x of [-2.62,2.62])floor.box(x,.025,z+1.5,.042,.02,2.98,'#7affff',5)
+        if(s.era===2)for(let x of [-2.62,2.62])floor.box(x,.025,z+1.5,.042,.02,2.98,'#7affff',5)
       }
     }else floor.quad([-5,0,348],[5,0,348],[5,0,-156],[-5,0,-156],'#ffffff',4,pic,1,38)
     for(let side of [-1,1])floor.box(side*24,-.074,95,38,.09,500,'#253135')
@@ -392,31 +417,43 @@ export class AfterDark extends Stage{
         })
       }
     }
-    if(s.id===2)for(let i=-1;i<4;i++)build(22+65*i,b=>this.rides.push(rides(this,b,34+i*65)))
+    if(s.id===2)for(let i=-1;i<4;i++)build(22+65*i,b=>this.rides.push(rides(this,b,34+i*65,s)))
     if(this.wild)for(let i=-4;i<15;i++){
       let z=i*18,r=rand(842+i*67)
       build(z+9,b=>{
         grow(b,z,r)
         for(let k of [-1,1]){
           let h=s.id===1?3.65:5+r()*2.7
-          tree(b,k*3.53,z+9+k*4+r()*2,h,r)
+          if(s.id!==1||k<0)tree(b,k*3.53,z+9+k*4+r()*2,h,r)
           if(s.id!==1)b.side(spray(0,'vine'),k*3.77,1.56,z+5,3.58,2.65,3)
           else if(k<0)b.side(spray(0,'vine'),-4.82,2.47,z+4.5,4.1,2.83,3)
         }
       })
     }
+    // Frustum tests in the straight street would discard the overhead blocks
+    // before the vertex shader can curl them back into view.
+    if(s.id===3)this.scene.traverse(o=>{if(o.isMesh)o.frustumCulled=false})
     this.motes=Array.from({length:146},(_,j)=>[3.68*Math.sin(21.62*j),.34+2.71*Math.abs(Math.sin(j*19)),j*1.42])
   }
   render(s,v,t,elapsed,p){
     const f=p.fold??1
     this.uniforms.fold.value=f
+    this.uniforms.sway.value=p.gentle?0:1
     this.uniforms.omen.value=p.omen||0
     this.uniforms.fire.value=s.id===2&&this.era===0?firelight(p.since??0):0
     const edge=v.z+10+(1-f*f*(3-2*f))*62
     for(const {coach,i,z} of this.coaches){
+      if(i===0&&s.hero){
+        const {x,z,lift}=s.hero
+        coach.position.set(x,lift,-z-5.4)
+        const clock=p.gentle?0:t
+        coach.rotation.set(.009*Math.sin(clock),.012*Math.cos(clock*.36),-.04*Math.sin(.51*clock))
+        continue
+      }
+      coach.visible=Math.abs(v.z-z)>22
       const q=t*.52+i*3.89,progress=Math.min(1,(p.since??5)/5)
       const ascent=progress*progress*(3-2*progress)
-      coach.position.set(7.25+1.19*Math.sin(q*.51),1.05+2.77*ascent+.42*Math.sin(q)+Math.abs(i%4)*2.5,-z-5.4)
+      coach.position.set(11.25+1.19*Math.sin(q*.51),1.05+2.77*ascent+.42*Math.sin(q)+Math.abs(i%4)*2.5,-z-5.4)
       coach.rotation.set(.21+.13*Math.sin(q),-.18+.19*Math.cos(q),-.12+.14*Math.cos(q))
     }
     if(this.bus){
@@ -431,15 +468,16 @@ export class AfterDark extends Stage{
       for(const child of hub.children)if(child.isGroup)child.rotation.z=-hub.rotation.z
     }
     this.draw(s.base.sky,v,t,0,p.economy)
-    for(let f of this.fx)if(Math.abs(v.z-f[2])<39){
-      if(s.id===3&&s.era===2&&f[2]>edge){
-        const a=(f[2]-edge)/15
-        v.glow(f[0],15-(15-f[1])*Math.cos(a),edge+(15-f[1])*Math.sin(a),...f.slice(3))
+    for(let f of this.fx)if(Math.abs(v.z-f[2])<(s.id===3&&s.era===2?72:39)){
+      if(s.id===1&&p.omen>(.11+(6-(f[2]-4.9)/7)*.09))continue
+      if(s.id===3&&(s.era===2||p.fold<1)&&f[2]>edge){
+        const a=Math.min(Math.PI,(f[2]-edge)/15)
+        v.glow(f[0],15-(15-f[1])*Math.cos(a),edge+(15-f[1])*Math.sin(a)-Math.max(0,f[2]-edge-Math.PI*15),...f.slice(3))
       }else v.glow(...f)
     }
     if(this.bus&&s.on&&v.z<9-this.bus.position.z){
       const lamps=s.assets.cabins&&s.era===1
-      for(let k of [-1,1])v.glow(4.95+this.bus.position.x+k*(lamps?1.21:.9),lamps?.84:.72,9-this.bus.position.z,1.26,'#ffd489',.64)
+      for(let k of [-1,1])headlight(v,4.95+this.bus.position.x+k*(lamps?1.21:.9),lamps?.84:.72,9-this.bus.position.z,.88,false)
     }
     if(s.id===2&&this.era===0){
       for(let i=0;i<96;i++){

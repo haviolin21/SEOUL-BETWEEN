@@ -1,19 +1,29 @@
+import {detail} from './details.js'
+import {spray} from './grove.js'
 import {tau,rand,canvas} from './horizon.js'
 
 function foliage(i,era){
   const el=canvas(470,510),c=el.getContext('2d'),r=rand(i*255+90)
+  c.fillStyle='#0b1320'
   const color=era===0?['#201827','#392333','#4c2c39','#77383d']:['#0a1523','#102231','#152e38','#294044']
   c.strokeStyle='#100e1a';c.lineWidth=22
   c.beginPath();c.moveTo(235,510);c.lineTo(222,254);c.stroke()
   for(let k=0;k<21;k++){
     let a=tau*r(),x=226+Math.cos(a)*144*r(),y=205+Math.sin(a)*115*r()
     c.beginPath();c.lineWidth=6;c.moveTo(231,389);c.lineTo(x,y);c.stroke()
-    for(let j=0;j<230;j++){
+    c.save();c.globalAlpha=era===0?.65:.48
+    const w=164+r()*66
+    c.drawImage(spray(k%3,'canopy',true),x-w*.5,y-w*.52,w,w)
+    c.restore()
+    for(let j=0;j<110;j++){
       let d=Math.sqrt(r())*82,b=r()*tau
       c.fillStyle=color[Math.floor(Math.max(0,Math.min(3,1.4+r()*1.6-Math.sin(b)*d*.012-y*.005)))]
-      c.beginPath();c.arc(x+d*Math.cos(b),y+d*Math.sin(b),2+r()*8,0,tau);c.fill()
+      c.globalAlpha=.77
+      c.beginPath();c.ellipse(x+d*Math.cos(b),y+d*Math.sin(b),1+r()*3,.67+r()*1.83,b,0,tau);c.fill()
     }
   }
+  c.globalCompositeOperation='source-atop'
+  c.fillStyle=era===0?'#74213655':'#03132755';c.fillRect(0,0,470,510)
   return el
 }
 function wheel(s,x,z,t){
@@ -24,12 +34,19 @@ function wheel(s,x,z,t){
   for(let side of [-1,1]){
     v.tube([x+side*4.2,0,z-1],hub,.43,dark)
     v.tube([x+side*4.2,0,z-1],hub,.09,accent)
+    for(let j=0;j<10;j++){
+      const point=(k,s)=>[x+side*(4.2-.39*k)+.21*s,.9*k,z-1+.09*k]
+      v.tube(point(j,side),point(j+1,-side),.048,'#a58271')
+      v.tube(point(j,-side),point(j+1,side),.033,'#483a3c')
+    }
   }
   if(on)v.glow(x,H,z,R*1.65,accent,.23)
   for(let j=0;j<96;j++){
     let a=t*.083+j*tau/96,b=a+tau/96
     let p=pos(a,R)
-    v.tube(p,pos(b,R),.126,accent)
+    v.tube(pos(a,R).map((d,i)=>i===2?d+1.17:d),pos(b,R).map((d,i)=>i===2?d+1.17:d),.104,'#4b4051')
+    v.tube(p,pos(b,R),.095,'#ad6556')
+    v.tube(pos(a,R-.64),pos(b,R),.034,'#b5847a')
     v.tube(pos(a,R-.64),pos(b,R-.64),.067,on?tint:dark)
     v.tube(p,pos(b,R-.64),.043,'#ae5966')
     if(j%3===0)v.tube(hub,p,.049,j%6?accent:dark)
@@ -40,6 +57,14 @@ function wheel(s,x,z,t){
     if(j%6===0){
       let [u,y]=p
       let col=on?['#bd3439','#21878a','#d9813f','#395899'][j/6%4]:dark
+      const cab=detail(s,'cabin')
+      if(cab){
+        const sway=.086*Math.cos(t*1.4+j)
+        v.tube(p,[u+sway,y-.22,z],.069,'#474351')
+        s.billboard(u+sway,z-.13,y-1.58,1.23,1.48,cab)
+        if(on)v.glow(u+sway,y-.76,z-.15,.83,tint,s.era===0?.61:.32)
+        continue
+      }
       v.tube(p,[u,y-.88,z],.11,dark)
       v.disk(u,y-.74,z,.57,col,1.14)
       v.disk(u,y-.62,z,.47,on?'#ffdb91':'#162c32',.6)
@@ -68,18 +93,31 @@ function carousel(s,x,z,t){
       const pt=(y,offset=0)=>pos(a+offset,y,3.48)
       v.tube(pt(.4),pt(3.78),.068,tint)
       const dy=.14*Math.sin(t*2+a*5),h=1.43+dy
+      const stallion=detail(s,'horse')
+      if(stallion){
+        const center=pt(h)
+        // The near horse follows the tangent of the rotating platform.
+        const dx=-Math.sin(a)*.84,dz=Math.cos(a)*.84
+        const [X,Y,Z]=center
+        v.tex(stallion,[X-dx,Y+.64,Z-dz],[X+dx,Y+.64,Z+dz],[X-dx,Y-.61,Z-dz],2,1)
+      }else{
       const coat=on?(j%4?'#db875c':'#ffe5b0'):'#223443'
       v.tube(pt(h,-.16),pt(h+.03,.094),.34,coat)
       v.tube(pt(h,.085),pt(h+.46,.133),.28,coat)
       v.tube(pt(h+.46,.113),pt(h+.36,.22),.21,coat)
       for(let dir of [-1,1])v.tube(pt(h,.092*dir),pt(h-.5,.159*dir),.102,coat)
       v.disk(...pt(h+.092),.175,red,.77)
+      }
     }
     v.poly([pos(a,3.73,4.46),pos(b,3.73,4.46),[x,5.91,z]],col)
     v.poly([pos(a,3.73,4.46),pos(b,3.73,4.46),pos(b,3.25,4.46),pos(a,3.25,4.46)],red)
-    v.tube(pos(a,3.3,4.46),pos(b,3.3,4.46),.064,tint)
+    const crest=detail(s,'crown')
+    if(crest)v.tex(crest,pos(a,4.04,4.48),pos(b,4.04,4.48),pos(a,3.16,4.48),2)
+    v.tube(pos(a,3.19,4.46),pos(b,3.19,4.46),.048,'#f7c57b')
+    v.tube(pos(a,3.75,4.46),[x,5.92,z],.028,'#946845')
+    if(on)for(let n=0;n<4;n++)v.disk(...pos(a+n*tau/96,3.21,4.49),.035,'#fff0ab')
     if(on){
-      v.disk(...pos(a,3.58,4.48),.118,'#fffbbe')
+      if(!crest)v.disk(...pos(a,3.58,4.48),.085,'#fffbbe')
       v.glow(...pos(a,3.58,4.48),.72,tint,.85)
     }
   }
@@ -118,7 +156,10 @@ export function park(s,t){
       v.tube([x,0,z],[x,4.72,z],.128,'#100e22')
       v.tube([x,.08,z],[x,.65,z],.29,'#151025')
       v.tube([x,2.97,z],[x*.87,2.97,z],.11,'#0d0c20')
-      v.disk(x*.87,2.72,z,.21,on?'#ffedb2':'#495568',1.24)
+      v.tube([x*.87,2.87,z],[x*.87,2.98,z],.056,'#261d29')
+      v.disk(x*.87,2.72,z,.144,on?'#ffdf98':'#495568',1.28)
+      for(let j=0;j<5;j++)v.tube([x*.87-.144,2.58+j*.069,z],[x*.87+.144,2.58+j*.069,z],.013,'#4b3430')
+      v.tube([x*.87-.1,2.53,z],[x*.87+.1,2.53,z],.051,'#291c24')
       if(on){
         v.glow(x*.87,2.72,z,1.54,tint,.7)
         v.glow(x*.87,.045,z,2.25,tint,.25,.224)
@@ -142,6 +183,10 @@ export function park(s,t){
     if((j%6+6)%6===1){
       s.billboard(-5.6,z-.05,1.89,3.6,.83,s.banner('어린이대공원','#77303d','#ffdf91',61))
       s.billboard(-5.6,z-.05,0,3.54,1.91,s.store(2))
+      if(s.era===0){
+        s.billboard(-5.6,z-.09,.18,2.81,.51,s.banner('2000. 05. 05    어린이날','#7d2221','#ffebb8',44))
+        v.glow(-5.6,1.03,z-.12,2.8,'#ffad58',.49)
+      }
     }
   }
   const r=rand(112)

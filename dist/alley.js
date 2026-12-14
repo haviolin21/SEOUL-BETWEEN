@@ -1,10 +1,11 @@
 import {tau,rand} from './horizon.js'
 const colors=['#ff6942','#61d6ff','#ffac58','#fc527c','#74fddd','#ffc765','#76a4ff','#ff9a7c']
-function line(v,a,b,sag){
+function line(v,a,b,sag,sway=0){
   let prev=a
   for(let k=1;k<=10;k++){
     let f=k*.1
     const p=a.map((x,i)=>x+(b[i]-x)*f-(i===1?4*sag*f*(1-f):0))
+    p[0]+=sway*4*f*(1-f);p[2]+=sway*2*f*(1-f);p[1]+=sway*1.4*f*(1-f)
     v.tube(prev,p,.034,'#090e1a');prev=p
   }
 }
@@ -18,23 +19,57 @@ export function alley(s,t){
   const {v,on,era}=s
   let blue=era===2
   for(let side of [-1,1]){
-    v.slab(.02,side*3.1,side*4.55,-110,360,'#16283a')
-    v.slab(.026,side*3.09,side*3.13,-110,360,'#9c754d')
+    const end=v.fold?v.z+10+v.turnDistance:360
+    v.slab(.02,side*3.1,side*4.55,-110,end,'#16283a')
+    v.slab(.026,side*3.09,side*3.13,-110,end,'#9c754d')
   }
-  if(blue)for(let z=v.z+67;z>=v.z+10;z-=1){
-    v.slab(.05,-4.5,4.5,z-1,z,'#173344')
-    for(let x of [-2.6,2.6])v.slab(.08,x,x+.064,z-1,z,'#83f7ff')
+  if(v.fold)for(let z=v.z+86;z>=v.z+8;z--){
+    const height=.052,depth=Math.max(0,z-v.z-10-v.turnDistance)
+    if(depth<=0)continue
+    const idx=Math.floor(z),lit=idx%8<4
+    v.slab(height,-4.5,4.5,z-1.035,z,'#172c3d')
+    if(depth>1){
+      const pic=s.ground
+      v.tex(pic,[-3.1,.058,z],[3.1,.058,z],[-3.1,.058,z-1],1,1)
+      v.slab(.063,-3.1,3.1,z-1,z,lit?'#1f54674c':'#18233844')
+    }
+    if(idx%4===0)v.slab(.079,-.041,.041,z-.92,z,'#ffd198')
+    for(let side of [-1,1]){
+      const x=side*2.98
+      v.slab(.071,x,x+.051,z-1,z,'#76c5d2')
+      v.slab(.065,x,x+side*.83,z-1,z,'#274052')
+      if(idx%6===0){
+        v.slab(.081,x*.79,x*.91,z-.53,z-.04,'#0b1823')
+        for(let j=0;j<5;j++)v.slab(.083,x*.79,x*.91,z-.11*j-.064,z-.11*j-.042,'#63808b')
+      }
+      if(idx%7===0){
+        const hue=side<0?'#fa6b42':'#5ccbe3'
+        v.glow(2.46*side,.13,z,2.84,hue,.39,1.3)
+      }
+    }
   }
-  for(let j of s.order(6.6,2.85,58)){
+  for(let j of s.order(6.6,2.85,v.fold?78:58)){
     const z=2.85+6.6*j
+    const wave=v.fold&&!s.gentle?Math.min(1,Math.max(0,(z-v.z-v.turnDistance-4)/12)):0
+    const sway=wave*Math.sin(1.9*t-z*.59)*.21
     for(let side of [-1,1]){
       const k=((j+(side>0?1:7))%8+8)%8
       const x=side*(4.21+(k%3)*.15),r=rand(k*1203+45)
       const h=blue?8+r()*4:6+r()*5.85
-      let col=blue?colors[(k+3)%8]:colors[k]
+      let col=colors[k]
       // Irregular roof line, deep party walls, lit workroom windows.
       v.poly([[x,0,z],[x,h,z],[side*16,h,z],[side*16,0,z]],'#101623')
       v.panel(x,3.56,h,z,z+6.61,k%2?'#192a39':'#1f2636')
+      if(Math.abs(z-v.z)<36){
+        const texture=s.map('stucco',()=>{
+          const wall=document.createElement('canvas');wall.width=wall.height=256
+          const c=wall.getContext('2d')
+          c.drawImage(s.assets.concrete,0,0,256,256)
+          c.fillStyle='#0e1b32c4';c.fillRect(0,0,256,256)
+          return wall
+        })
+        s.vertical(x,z,6.59,h-3.79,texture,3.79)
+      }
       for(let y=4.28;y<h-1.43;y+=2.67){
         v.tube([x,y+1.86,z],[x,y+1.86,z+6.6],.12,'#0e1926')
         for(let u=z+.21;u<z+6;u+=1.49){
@@ -43,7 +78,10 @@ export function alley(s,t){
           v.panel(x,y+.12,y+1.48,u+.11,u+1.23,lit?(blue?'#51a9b6':r()>.5?'#b17455':'#e4a46a'):'#1e3649')
           v.tube([x,y+.13,u+.68],[x,y+1.49,u+.68],.056,'#0c1722')
           v.tube([x,y+1.07,u+.1],[x,y+1.07,u+1.21],.044,'#0d1722')
-          if(lit)v.glow(x,y+.81,u+.68,2.24,col,.24)
+          if(lit){
+            for(let d=0;d<6;d++)v.tube([x,y+1.45-d*.108,u+.12],[x,y+1.45-d*.108,u+1.24],.046,'#25233688')
+            v.glow(x,y+.81,u+.68,2.24,col,.24)
+          }
         }
       }
       s.vertical(x,z,6.6,3.79,s.store(k))
@@ -59,11 +97,13 @@ export function alley(s,t){
         v.glow(ledge,2.5,z+3.2,2.9,col,.24,1.08)
       }
       if(k%3===0){
-        for(let b=0;b<3;b++)line(v,[x,6.98+b*.19,z+.13],[-x,6.3+b*.4,z+4.3+2*b],1.68)
+        for(let b=0;b<3;b++)line(v,[x,6.98+b*.19,z+.13],[-x,6.3+b*.4,z+4.3+2*b],1.68,1.9*sway)
       }
       const u=z+1.45,ax=x-1.04*side,y=2.96+(k%3)*.42
       for(let d of [.27,3.02])v.tube([x,y+d,u],[ax,y+d,u],.091,'#0a1524')
-      s.billboard(ax,u,y,.99,3.63,s.sign(blue?(k+3)%8:k))
+      const sign=s.sign(k)
+      if(wave)v.tex(sign,[ax-.49,y+3.63,u],[ax+.49,y+3.63,u],[ax-.49+sway,y,u+sway*.4],2,3)
+      else s.billboard(ax,u,y,.99,3.63,sign)
       if(on){
         let light=k===1&&Math.sin(t*5)>.88?.07:.4
         v.glow(ax,y+1.75,u,1.67,col,light,2.32)
@@ -75,7 +115,7 @@ export function alley(s,t){
         v.tube([px,4.47,z],[px*.58,4.57,z],.067,'#0e1624')
         v.disk(px*.6,4.54,z,.29,on?s.tint:'#213341',.21)
         if(on)v.glow(px*.6,4.53,z,1.49,s.tint,.59)
-        for(let b=0;b<3;b++)line(v,[px,7.32+b*.13,z],[px,7.32+b*.13,z+13.2],.73+b*.12)
+        for(let b=0;b<3;b++)line(v,[px,7.32+b*.13,z],[px,7.32+b*.13,z+13.2],.73+b*.12,sway)
       }
     }
     if(j%4===2){

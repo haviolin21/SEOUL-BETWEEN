@@ -137,8 +137,11 @@ export class Bridge {
       v.panel(x+.52,5.15,5.53,b-6,b-2,'#474956')
       v.tube([x+.55,5.47,a+2],[x+.55,5.47,a+6],.09,'#c0a49b')
       for(let i of [2.2,4.35,car-4.35,car-2.2]){
-        v.disk(x+.27,1.71,z+i,.4,'#0c1424')
-        v.disk(x+.25,1.71,z+i,.2,'#424351')
+        const u=z+i
+        v.panel(x+.16,1.58,2.04,u-.67,u+.67,'#111827')
+        for(let k=0;k<3;k++)v.disk(x+.11,1.73,u,[.33,.24,.135][k],['#0c1424','#292c34','#555761'][k])
+        v.tube([x+.08,1.71,u-.42],[x+.08,1.71,u+.4],.102,'#181e27')
+        for(let side of [-1,1])v.tube([x+.07,1.7,u],[x+.07,1.97,u+.41*side],.065,'#424451')
       }
       v.tex(this.side,[x,top,a],[x,top,b],[x,base,a],n,2)
       v.tube([x,top,a],[x,top,b],.051,'#f2beb0')
@@ -237,17 +240,22 @@ export class Bridge {
     }
     if(!this.sky.gl){
       this.sky.render(c,v,t)
-      if(still>0||this.era===3){
-        if(this.era===3)planet2d(v)
-        c.save()
-        c.beginPath();c.rect(0,v.cy+2,v.w,Math.max(0,v.h-v.cy-2));c.clip()
-        c.globalAlpha=this.era===3?.37:.93*still
-        c.translate(0,v.cy);c.scale(1,-.64);c.translate(0,-v.cy)
-        planet2d(v);c.restore()
-      }
+      if(still>0||this.era===3)planet2d(v,t,still)
       this.river(t);this.floor();this.train(this.era===3?22:train);this.electric()
       this.railings();this.lamps()
       if(this.era===3){this.wild(t);waterFilm(v,t,L,R,.59)}
+    }
+    if(this.era===3){
+      // The umbra sweeps from the opposite bank to the camera, then settles.
+      const age=p.gentle?1:clamp(((p.since??8)-1)/6,0,1)
+      const line=v.cy+v.h*(age*.72-.24)
+      const shade=c.createLinearGradient(0,line-v.h*.13,0,line+v.h*.13)
+      shade.addColorStop(0,'#03183442');shade.addColorStop(1,'#05233b00')
+      const shore=v.cy-v.f*.052,edge=Math.min(shore,line-v.h*.13)
+      const blend=c.createLinearGradient(0,edge-.12*v.f,0,edge)
+      blend.addColorStop(0,'#03183400');blend.addColorStop(1,'#03183442')
+      c.fillStyle=blend;c.fillRect(0,edge-.12*v.f,v.w,.12*v.f)
+      c.fillStyle=shade;c.fillRect(0,edge,v.w,v.h)
     }
     if(active)this.trace(t)
     let g=c.createRadialGradient(v.w*.47,v.h*.45,v.h*.14,v.w*.5,v.h*.5,Math.max(v.w*.69,v.h*.78))

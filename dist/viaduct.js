@@ -193,9 +193,9 @@ function segment(s,tag,variant){
   for(let i=0;i<4;i++)b.box(2.35,.52+.109*i,4.806,.26,.046,.022,i%2?black:'#efb843')
   if(s.wild){
     grow(b,z,r)
-    tree(b,variant===2?-3.18:3.23,8.85+r()*2,6.6+r()*2.1,r)
-    tree(b,variant!==2?-3.36:2.45,3.57+r(),4+r()*1.66,r)
-    tree(b,-4.45,16.4,3.6+r()*2,r)
+    tree(b,3.23,8.85+r()*2,6.6+r()*2.1,r)
+    tree(b,2.95,3.57+r(),4+r()*1.66,r)
+    // Low riverbank plants leave the sky clear along the entire 32 m walk.
     for(let j=0;j<5;j++)b.sign(spray(j%2,'vine'),3.38+j*.48,5.12+r(),6.11,1.49,1.9,3)
   }
   b.finish()

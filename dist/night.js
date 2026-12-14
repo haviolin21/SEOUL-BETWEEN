@@ -1,3 +1,5 @@
+import {submerged,brine,headlight,platform} from './depths.js'
+import {driftTicket,petals,detail} from './details.js'
 import {relightPark,risingRain} from './precursors.js'
 import {fireworks} from './reveals.js'
 import {AfterDark,coachSide} from './afterdark.js'
@@ -147,7 +149,7 @@ export class Night {
   }
   set(id,era){
     this.release()
-    this.id=id;this.era=era;this.maps.clear()
+    this.id=id;this.era=era;this.immersionZ=null;this.hero=null;this.maps.clear()
     this.on=era!==3;this.tint=['#ffac5a','#ffd899','#83fafa','#849f9b'][era]
     const surface=canvas(512,512),s=surface.getContext('2d')
     s.drawImage(this.assets.road,0,0,512,512)
@@ -252,7 +254,7 @@ export class Night {
       let y=top-j*rowScale;if(y<1)break
       let a=Math.sin(j*67.1+t*.8)*Math.sin(j*1.17)*.5+.5
       r.globalAlpha=amount*(.48+a*.52)*Math.min(1,j/68)*Math.min(1,(y-1)/Math.max(4,top*.19))
-      const shift=Math.cos(j*3.+a)*a*2.6+fold*rip.width*.016*Math.sin(j*.036+t*2)
+      const shift=Math.cos(j*3.+a)*a*2.6+fold*rip.width*.003*Math.sin(j*.036+t*2)
       r.drawImage(el,0,y,el.width,interval,shift,(j-1)/interval,rip.width,1.08)
     }
     c.drawImage(rip,0,top,w,h-top)
@@ -288,17 +290,42 @@ export class Night {
         }
       }
     }
-    for(let j of this.order(13,9,55)){
+    if(on)platform(this,v,t,this.omen||0)
+    const bays=this.order(13,9,55)
+    // Draw the approaching bus after the moored coaches in the distance.
+    if(night&&this.hero)bays.sort((a,b)=>(a===0)-(b===0))
+    for(let j of bays){
       const i=((j%5)+5)%5
       const elapsed=this.era===1&&j===0?Math.max(0,t-.52)*1.78:0
-      const x=(night?7.25:4.84)+Math.min(4,.21*elapsed*elapsed),z=9+j*13-(j<0?13:0)-.87*elapsed*elapsed
+      let x=(night?10.8:4.84)+Math.min(4,.21*elapsed*elapsed),z=9+j*13-(j<0?13:0)-.87*elapsed*elapsed
       const u=clamp(since/5,0,1)
-      const lift=night?1.05+2.77*u*u*(3-2*u)+Math.abs(j%4)*1.68+.42*Math.sin(since*.52+j*3.89):0
+      let lift=night?1.05+2.77*u*u*(3-2*u)+Math.abs(j%4)*1.68+.42*Math.sin(since*.52+j*3.89):0
+      if(night&&this.hero){
+        if(j===0)({x,z,lift}=this.hero)
+        else if(Math.abs(z-v.z)<22)continue
+      }
       const side=coachSide(this,i),near=Math.abs(z-v.z)<22
-      if(night)v.slab(lift+.24,x-1.47,x+1.46,z,z+10.8,'#101d2a')
+      if(night){
+        v.slab(lift+.24,x-1.47,x+1.46,z,z+10.8,'#081825')
+        for(let dir of [-1,1]){
+          v.tube([x+dir*.92,lift+.15,z+.32],[x+dir*.92,lift+.15,z+10.7],.19,'#354753')
+          for(let k=0;k<3;k++)v.tube([x+dir*(.37+.119*k),lift+.12,z+.5],[x+dir*(.37+.119*k),lift+.12,z+10.3],.072,'#506371')
+        }
+        for(let i=0;i<10;i++)v.tube([x-1.24,lift+.14,z+.7+i],[x+1.24,lift+.14,z+.7+i],.106,'#273b46')
+        v.slab(lift+.034,x-.78,x+.78,z+4,z+6.3,'#43535b')
+        for(let a of [z+1.92,z+8.9])v.tube([x-1.37,lift+.4,a],[x+1.37,lift+.4,a],.37,'#12212e')
+      }else{
+        v.slab(.012,x-1.82,x+1.78,z-.19,z+11.5,'#01050ec2')
+        v.slab(.024,x-1.61,x+1.66,z,z+11,'#010713')
+      }
       v.tex(side,[x-1.47,lift+3.62,z],[x-1.47,lift+3.62,z+10.8],[x-1.47,lift+.25,z],near?20:5,near?3:1)
       if(night)v.panel(x-1.47,lift+.25,lift+3.62,z,z+10.8,'#09233665')
       for(const a of [z+1.92,z+8.9]){
+        const tyre=detail(this,'tyre')
+        if(tyre){
+          v.tex(tyre,[x-1.523,lift+1.14,a-.56],[x-1.523,lift+1.14,a+.56],[x-1.523,lift,a-.56],4,3)
+          continue
+        }
         for(const [r,col] of [[.5,'#0b1320'],[.322,'#4b5661'],[.232,'#182630'],[.096,'#677687']]){
           v.disk(x-1.48,.51+lift,a,r*.68,col,1.47)
         }
@@ -317,8 +344,7 @@ export class Night {
         v.tube([x+side*1.42,2.68+lift,z],[x+side*1.73,2.65+lift,z],.079,'#151b20')
         v.tube([x+side*1.7,2.76+lift,z],[x+side*1.7,2.3+lift,z],.18,'#192333')
         if(!night&&v.z<z){
-          v.glow(x+side*(this.era===1?1.21:.96),this.era===1?.84:.76,z,1.44,'#ffbd71',.54)
-          v.glow(x+side*(this.era===1?1.21:.96),this.era===1?.84:.76,z,.43,'#ffdc89',.96)
+          headlight(v,x+side*(this.era===1?1.21:.96),this.era===1?.84:.76,z,.86,false)
         }
       }
     }
@@ -344,8 +370,17 @@ export class Night {
   }
   render(p,t,active,elapsed){
     const v=this.v,c=v.c
-    v.aim(p.x,p.y,p.z,p.yaw,p.tilt,p.w,p.h)
+    const pitch=this.id===3&&this.era===2?Math.max(0,p.tilt-.15)
+      :this.id===1&&this.era===3?Math.max(0,p.tilt-.19):0
+    v.aim(p.x,p.y,p.z,p.yaw,p.tilt-pitch,p.w,p.h,pitch)
+    this.fold=p.fold??1
+    this.gentle=!!p.gentle
     const u=this.era===1?p.omen||0:0
+    this.omen=u
+    if(this.id===1&&this.era===3){
+      this.immersionZ??=v.z
+      this.hero=submerged(this.immersionZ,p.since??5,p.gentle||!p.story&&!p.walking&&!p.crossing)
+    }
     this.rideTime=p.rideTime
     if(this.base.sky.gl){
       try{
@@ -360,8 +395,13 @@ export class Night {
       this.sky(p,t)
       if(this.id===1)this.terminal(elapsed,p.since??0)
       else if(this.id===2)park(this,t)
-      else{v.fold=this.era===2;alley(this,t);v.fold=false}
-      if(!p.economy||this.id===3&&u>0)this.wet(t,this.id===3?u*u*(3-2*u):0)
+      else{
+        v.fold=this.era===2||this.fold<1
+        v.turnDistance=62*(1-this.fold*this.fold*(3-2*this.fold))
+        alley(this,t)
+        v.fold=false;v.turnDistance=0
+      }
+      if(this.id===3||!p.economy)this.wet(t,this.id===3&&this.fold===1?u*u*(3-2*u):0)
       else if(this.on){
         // Keep light pools when the device cannot afford the canvas reflection pass.
         for(let j of this.order(7,2,32)){
@@ -384,22 +424,19 @@ export class Night {
       if(u>0)risingRain(v,u,p.economy)
     }
     if(this.id===2&&u>0)relightPark(v,u,p.rideTime??t,!!this.base.sky.gl)
-    if(this.id===2&&this.era===0)fireworks(v,p.since)
-    if(this.id===1&&this.era===3){
-      c.save();c.globalCompositeOperation='screen'
-      const r=rand(883)
-      for(let i=0;i<83;i++){
-        const x=v.w*r()+18*Math.sin(t*1.2+i),y=v.h*((r()+200-t*(.033+r()*.12))%1)
-        const radius=v.f*(.001+.012*r()**6)
-        const shine=.45+.32*Math.sin(i+t*1.3)
-        c.globalAlpha=shine
-        c.fillStyle='#8fdef519';c.beginPath();c.arc(x,y,radius,0,tau);c.fill()
-        c.strokeStyle='#b3f7ff60';c.lineWidth=Math.max(.5,radius*.09)
-        c.beginPath();c.arc(x,y,radius,0,tau);c.stroke()
-        c.strokeStyle='#cfffefb0';c.beginPath();c.arc(x,y,radius*.82,3.7,4.82);c.stroke()
-      }
-      c.restore()
+    if(this.id===2&&!p.gentle&&u>0){
+      petals(v,3.4*u,true,Math.min(1,u*2))
+      // Start with falling embers and gather them back into the unlit sky.
+      if(u>.38)fireworks(v,2.6*(1-u)/.62,true)
     }
+    if(this.id===2&&this.era===0){
+      fireworks(v,p.gentle?1.46:p.since)
+      if(!p.gentle){
+        petals(v,t,false,.79)
+        if(p.story||p.walking)driftTicket(this,p)
+      }
+    }
+    if(this.id===1&&this.era===3)brine(v,t,p.gentle||!p.story&&!p.walking&&!p.crossing?6:p.since??6,this.hero,p.economy)
     if(active)this.base.trace(t,places[this.id].notes)
     c.fillStyle=gradient(c,0,v.h,[[0,'#040c2052'],[.45,'#02071700'],[1,'#03081c6e']])
     c.fillRect(0,0,v.w,v.h)

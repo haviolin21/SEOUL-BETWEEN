@@ -7,15 +7,17 @@ export class View {
     this.c=ctx;this.camera=new T.PerspectiveCamera(56,1,NEAR,2400)
     this.matrix=new T.Matrix4()
   }
-  aim(x,y,z,yaw,tilt,w,h){
+  aim(x,y,z,yaw,tilt,w,h,pitch=0){
     const camera=this.camera
     const f=Math.min(h*.955,w*1.22)
     const cy=h*.501+tilt*f
     Object.assign(this,{x,y,z,yaw,cy,f,w,h})
     camera.fov=360/Math.PI*Math.atan(.5*h/f)
     camera.aspect=w/h;camera.position.set(x,y,-z)
-    camera.rotation.y=-yaw;camera.updateMatrixWorld()
+    camera.rotation.set(pitch,-yaw,0,'YXZ');camera.updateMatrixWorld()
+    this.pitch=pitch
     camera.updateProjectionMatrix();camera.projectionMatrix.elements[9]=2*cy/h-1
+    this.cy=cy+Math.tan(pitch)*f
     this.m=this.matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).elements
   }
   vertex(x,y,z,u=0,v=0){
@@ -26,7 +28,7 @@ export class View {
       y=15-(15-y)*Math.cos(arc)
     }
     const m=this.m
-    return [m[0]*x-m[8]*z+m[12],m[1]*x+m[5]*y-m[9]*z+m[13],m[3]*x-m[11]*z+m[15],u,v]
+    return [m[0]*x+m[4]*y-m[8]*z+m[12],m[1]*x+m[5]*y-m[9]*z+m[13],m[3]*x+m[7]*y-m[11]*z+m[15],u,v]
   }
   screen(p){return [(1+p[0]/p[2])*this.w*.5,(1-p[1]/p[2])*this.h*.5,p[2],p[3],p[4]]}
   point(x,y,z){

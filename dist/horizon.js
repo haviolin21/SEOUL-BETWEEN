@@ -219,9 +219,13 @@ const fragmentShader=`
         float glint=smoothstep(.15,.62,b+.57*n);
         col+=vec3(1.,.53,.17)*track*(.15+1.35*glint)*exp(-z*2.47)*(1.-still*.88);
         if(still>.01){
-          float rip=wave(vec2(a*56.,z*207.))-.5;
-          vec3 reflection=orbit(col*.49,a+.006*rip,z*1.56+.012*rip);
-          col=mix(col,reflection,still*.93*smoothstep(.012,.062,z));
+          float rip=wave(vec2(a*31.,z*287.+elapsed*1.37))-.5;
+          vec2 pos=vec2(sin(a+.922),z*1.56-.254*cos(a+.922)+.038*rip)/.281;
+          vec2 arc=mat2(.944,-.33,.33,.944)*pos;
+          float r=length(arc*vec2(1.,5.33));
+          float crescent=smoothstep(1.34,1.6,r)*(1.-smoothstep(2.18,2.34,r))*(1.-smoothstep(-.07,.02,arc.y));
+          float grit=.39+.61*wave(vec2(r*91.,z*461.+elapsed));
+          col+=vec3(1.,.85,.58)*crescent*grit*still*.77*smoothstep(.012,.052,z)*max(0.,cos(a+.922));
         }
       }
     }
@@ -239,6 +243,10 @@ const fragmentShader=`
       col+=star*vec3(.55,.57,.51)*smoothstep(.08,.46,h);
       vec3 mist=era>2.5?vec3(.13,.24,.286):park?vec3(.245,.173,.25):vec3(.12,.167,.235);
       col=mix(mist,col,smoothstep(-.014,.041,y));
+      if(district<1.5&&era>2.5){
+        float caustic=wave(vec2(a*9.,4.*h+elapsed*.24));
+        col=mix(vec3(.03,.105,.158),vec3(.084,.39,.424),smoothstep(.01,.74,h)*(.38+.62*caustic));
+      }
     }else{
       vec3 haze=era>2.5?vec3(.63,.8,.82):vec3(.87,.76,.68);
       float distanceHaze=(1.-smoothstep(.012,.136,abs(sin(a))))*(1.-smoothstep(.012,.103,abs(y)));
@@ -306,7 +314,10 @@ export class Atmosphere{
         let a=yaw+Math.atan(d),u=((.5+a/tau)%1+1)%1*W
         const dw=4*F/(f*(1+d*d)*scale)
         let height=H*f*Math.sqrt(1+d*d)/F*scale
-        off.drawImage(this.image,u-dw/2,0,dw,H,x,cy*scale-height,4.05,height+.5)
+        const top=cy*scale-height
+        // Extend the zenith of the panorama above a tall, tilted lens.
+        if(top>0)off.drawImage(this.image,u-dw/2,0,dw,2,x,0,4.05,top+1)
+        off.drawImage(this.image,u-dw/2,0,dw,H,x,top,4.05,height+.5)
       }
     }
     const s=Math.min(1.5,devicePixelRatio)

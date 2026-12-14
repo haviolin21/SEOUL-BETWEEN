@@ -8,7 +8,7 @@ export const satellites=`
     float da=a-center;
     if(cos(da)<.24)return sky;
     vec2 p=vec2(sin(da),y-(.254)*cos(da))/(.281);
-    float haze=smoothstep(.039,.127,y);
+    float haze=smoothstep(.027,.118,y);
     vec3 light=vec3(.95,.833,.644);
     float r=length(p);
     vec3 col=sky;
@@ -54,33 +54,91 @@ export const satellites=`
   }
 `
 
-// A lightweight sky for devices without WebGL 2. The orb is projected before foreground objects.
-export function planet2d(v){
-  const q=v.point(v.x+100*Math.sin(-.922),v.y+(25.4),v.z+100*Math.cos(-.922))
-  if(!q||q[2]<39)return
-  const c=v.c,r=v.f*(28.1)/q[2]
-  c.save();c.translate(q[0],q[1]);c.rotate(-.336)
-  function rings(front){
-    for(let i=0;i<95;i++){
-      if(i>49&&i<56)continue
-      c.beginPath()
-      c.ellipse(0,0,r*(1.31+i*.011),r*(1.31+i*.011)*.187,0,front?0:Math.PI,front?Math.PI:Math.PI*2)
-      c.lineWidth=r*.008;c.strokeStyle=i%3?'#fff2d479':'#ffdaa458';c.stroke()
+// Keep the software path cached. Map the cloud belts with spherical coordinates,
+// then split the foreground ring from the back arc for correct occlusion.
+let globe,ringsOnly
+function mapPlanet(shell){
+  const img=document.createElement('canvas')
+  img.width=1900;img.height=1060
+  const c=img.getContext('2d')
+  c.translate(950,530);c.rotate(-.336)
+  const r=386
+  let seed=31288
+  const random=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
+  function bands(front){
+    const spread=c.createLinearGradient(-910,0,866,0)
+    for(const [u,col] of [[0,'#b9cee6'],[.17,'#fff3da'],[.58,'#efc693'],[.67,'#806f62'],[.79,'#625955'],[1,'#b3adc2']])spread.addColorStop(u,col)
+    for(let i=0;i<327;i++){
+      const d=r*(1.28+i*.00327)
+      if(i>168&&i<188||i>275&&i<280)continue
+      c.beginPath();c.ellipse(0,0,d,d*.187,0,front?0:Math.PI,front?Math.PI:2*Math.PI)
+      c.globalAlpha=(.22+random()*.53)*Math.min(1,i/42,(327-i)/61)*(i<168?1:.74)
+      c.lineWidth=.58+random()*1.22;c.strokeStyle=spread;c.stroke()
     }
+    c.globalAlpha=1
   }
-  rings(false)
-  let light=c.createRadialGradient(-.91*r,-.24*r,r*.025,0,0,r*1.19)
-  light.addColorStop(0,'#ffe9c6')
-  light.addColorStop(.35,'#708fa2')
-  light.addColorStop(1,'#273d5a')
-  c.fillStyle=light;c.shadowBlur=35;c.shadowColor='#b8eeff'
-  c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.fill();c.shadowBlur=0
-  c.save();c.clip()
-  for(let j=-160;j<160;j++){
-    const y=j*r/160
-    c.strokeStyle=j%3?'#fcdfc515':'#19374411'
-    c.lineWidth=r*(.006+.004*Math.sin(j*.37))
-    c.beginPath();c.moveTo(-r,y);c.quadraticCurveTo(0,y+r*.08,r,y);c.stroke()
+  if(!shell){
+    bands(false)
+    const plate=document.createElement('canvas')
+    plate.width=plate.height=2*r
+    const ctx=plate.getContext('2d'),pixels=ctx.createImageData(2*r,2*r)
+    const dust=Float32Array.from({length:65536},random)
+    const noise=(x,y)=>{
+      const u=Math.floor(x),v=Math.floor(y),a=x-u,b=y-v,n=(k,l)=>dust[((v+l)&255)*256+((u+k)&255)]
+      return (n(0,0)*(1-a)+n(1,0)*a)*(1-b)+(n(0,1)*(1-a)+n(1,1)*a)*b
+    }
+    for(let j=0;j<2*r;j++)for(let i=0;i<2*r;i++){
+      const x=i/r-1,y=j/r-1,d=1-x*x-y*y
+      if(d<0)continue
+      const z=Math.sqrt(d),a=Math.atan2(x,z),b=y+.067*z+.054*noise(6*a,12*y)
+      const lat=b+.014*noise(15*a,49*b)+.004*noise(44*a,89*b)
+      const lace=.47*noise(a,22*lat)+.25*noise(5*a,37*lat)+.19*noise(a,119*lat)+.09*random()
+      const sun=Math.max(0,Math.min(1,.31-.92*x-.25*y-.19*z))
+      const energy=Math.sqrt(sun)*(.66+.6*sun)*((y+.14*z>.26&&y+.14*z<.33)?.74:1)
+      const rim=(1-z)**3*(.33+sun),p=4*(j*2*r+i)
+      pixels.data[p]=14+(43+224*lace)*energy+180*rim
+      pixels.data[p+1]=32+(91+114*lace)*energy+175*rim
+      pixels.data[p+2]=55+(135+18*lace)*energy+164*rim
+      pixels.data[p+3]=255
+    }
+    ctx.putImageData(pixels,0,0)
+    c.shadowBlur=36;c.shadowColor='#a2d8fc99';c.drawImage(plate,-r,-r);c.shadowBlur=0
   }
-  c.restore();rings(true);c.restore()
+  bands(true)
+  return img
+}
+export function planet2d(v,t,still){
+  const q=v.point(v.x+100*Math.sin(-.922),v.y+25.4,v.z+100*Math.cos(-.922))
+  if(!q||q[2]<39)return
+  const c=v.c,scale=v.f*28.1/q[2]/386,dim=1900*scale,x=q[0]-950*scale,top=q[1]-530*scale
+  const map=still?(ringsOnly??=mapPlanet(true)):(globe??=mapPlanet(false))
+  c.save()
+  if(!still){
+    const haze=c.createLinearGradient(0,v.cy-.24*v.f,0,v.cy)
+    haze.addColorStop(0,'#01152800');haze.addColorStop(.72,'#061f3430');haze.addColorStop(1,'#3c6b7899')
+    c.fillStyle='#03214439';c.fillRect(0,0,v.w,v.h)
+    // Fade out over the actual skyline instead of clipping a flat edge.
+    const cutoff=(v.cy-.126*v.f-top)/scale,span=.104*v.f/scale
+    const strip=(a,b,alpha)=>{
+      a=Math.max(0,a);b=Math.min(1060,b)
+      if(b<=a)return
+      c.globalAlpha=.93*alpha
+      c.drawImage(map,0,a,1900,b-a,x,top+a*scale,dim,(b-a)*scale+.35)
+    }
+    strip(0,cutoff,1)
+    for(let k=0;k<24;k++){
+      const a=(k+.5)/24
+      strip(cutoff+span*k/24,cutoff+span*(k+1)/24,1-a*a*(3-2*a))
+    }
+    c.globalAlpha=1;c.fillStyle=haze;c.fillRect(0,0,v.w,Math.max(0,v.cy))
+  }
+  const stretch=still?.69:.93
+  for(let j=1;j<v.h-v.cy;j+=2){
+    const n=.5+.5*Math.sin(j*17.19+t*1.2)*Math.cos(j*.326+t)
+    const sy=(v.cy-top-j/stretch)/scale+6*Math.sin(j*.3+t*2)+n*13
+    if(sy<0||sy>1058)continue
+    c.globalAlpha=(still?.77*still:.39)*(.33+.67*n)*Math.min(1,j/28)
+    c.drawImage(map,0,sy,1900,2/scale,x+(n-.5)*.038*v.f,v.cy+j,dim,2.1)
+  }
+  c.restore()
 }

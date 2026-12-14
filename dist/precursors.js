@@ -57,7 +57,7 @@ export function relightPark(v,u,t,gl){
   const c=v.c
   c.save()
   const power=ease(.02,.29,u)
-  c.globalAlpha=power*(.53-.27*ease(.53,1,u))
+  c.globalAlpha=power*(.91-.65*ease(.37,.98,u))
   c.fillStyle='#040a23';c.fillRect(0,0,v.w,v.h)
   c.globalAlpha=1;c.globalCompositeOperation='screen'
   const bulb=(x,y,z,level,rad,color)=>{
@@ -77,6 +77,7 @@ export function relightPark(v,u,t,gl){
       const k=.34+.52*j/96
       const x=(gl?-10.8:-10.3)+Math.cos(a)*(gl?7.8:7.75)
       const y=(gl?9.2:9.35)+Math.sin(a)*(gl?7.8:7.75)
+      if(!gl&&v.z<16.95&&y<4&&Math.abs((x-v.x)*(16.95-v.z)/(z-v.z)+v.x+5.6)<1.85)continue
       bulb(x,y,z-(gl?.69:0),ease(k,k+.062,u),.072,j%4?'#ffad41':'#ff5142')
     }
     if(Math.abs(z-18-v.z)>34)continue
