@@ -1,6 +1,6 @@
 import {weather,shop,parkLamp,stallType,stallNames,platformBoard} from './weathering.js'
 import {ascent,cabinPosition,rideVisibility,tentSite} from './discovery.js'
-import {chassis,partyWall} from './workshop.js'
+import {chassis,partyWall,roof} from './workshop.js'
 import {headlight} from './depths.js'
 import {detail} from './details.js'
 import {firelight} from './reveals.js'
@@ -166,7 +166,12 @@ function alley(s,b,z,j){
     const col=neon[i]
     const depth=s.era===2?3.1+.71*(i%4):6.5
     if(s.era===2){
-      const mat=partyWall(s,i)
+      const mat=partyWall(s,i),far=x+side*depth
+      b.quad([x,h+.02,z],[far,h+.02,z],[far,h+.02,z+6.6],[x,h+.02,z+6.6],'#ffffff',2,roof(s,i))
+      for(const u of [x,far]){
+        b.box(u,h+.077,z+3.3,.13,.16,6.6,iron,1)
+        b.box(u,h+.17,z+3.3,.14,.025,6.6,metal,1)
+      }
       for(const d of [-.012,6.612])b.sign(mat,x+side*.5*depth,0,z+d,depth,h,2,side<0)
     }
     b.box(x+side*.5*depth,h/2,z+3.3,depth,h,6.6,i%2?'#535760':'#726562')

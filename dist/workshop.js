@@ -79,3 +79,36 @@ export function chassis(s){
     return tile
   })
 }
+
+// Roofs come into view only on the inside of the fold. Drains, painted seams,
+// slats, vents and long shadows give a scale reference above the signs.
+export function roof(s,k){
+  return s.map('tar'+k%4,()=>{
+    const tile=canvas(352,512),c=tile.getContext('2d'),r=rand(19181+37*(k%4))
+    const box=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)}
+    c.drawImage(s.assets.concrete,0,0,352,512)
+    box(0,0,352,512,gradient(c,0,512,[[0,'#253646bf'],[.28,'#22344c9f'],[1,'#09101be7']]))
+    for(let i=0;i<352;i+=24){
+      box(i,0,3,512,'#05112062')
+      box(i+3,0,1,512,'#9ab0b562')
+    }
+    for(let i=0;i<30;i++){
+      const x=r()*352,y=r()*512
+      halo(c,x,y,r()*65+6,'#070b18',r()*.6,.8)
+    }
+    for(let i=0;i<3;i++){
+      const x=53+78*i,y=r()*278+48
+      box(x+7,y+17,62,115,'#080e19bc')
+      box(x,y,62,103,'#546573');box(x+6,y+8,49,87,'#172a38')
+      for(let j=0;j<13;j++)box(x+7,y+10+6.6*j,47,2,'#546471')
+      box(x,y,62,2,'#94a2a7')
+    }
+    for(let x of [12,25,284,303]){
+      box(x,0,9,512,'#101723');box(x,0,3,512,'#566371')
+      for(let y=32;y<512;y+=70)box(x-2,y,12,3,'#657580')
+    }
+    for(let x of [0,343])box(x,0,9,512,'#0d1827')
+    for(let y of [0,500])box(0,y,352,12,'#0d1827')
+    return tile
+  })
+}

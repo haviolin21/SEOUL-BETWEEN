@@ -1,4 +1,4 @@
-import {partyWall} from './workshop.js'
+import {partyWall,roof} from './workshop.js'
 import {shop} from './weathering.js'
 import {tau,rand} from './horizon.js'
 const colors=['#ff6942','#61d6ff','#ffac58','#fc527c','#74fddd','#ffc765','#76a4ff','#ff9a7c']
@@ -83,6 +83,18 @@ export function alley(s,t){
       // Irregular roof line, deep party walls, lit workroom windows.
       if(blue){
         const far=x+side*(3.1+.71*(k%4))
+        // On the inner radius the roof faces the viewer. Close the block
+        // between its two end walls so no strip of sky cuts through the room.
+        const edge=v.z+10+v.turnDistance
+        if(v.fold&&z+6.6>edge){
+          const end=z+6.61
+          v.tex(roof(s,k),[x,h,z],[far,h,z],[x,h,end],2,4)
+          for(const u of [x,far])for(let n=0;n<3;n++){
+            const start=z+n*2.2
+            v.tube([u,h+.08,start],[u,h+.08,start+2.2],.118,'#172636')
+            v.tube([u,h+.14,start],[u,h+.14,start+2.2],.028,'#8b9ba8')
+          }
+        }
         v.tex(partyWall(s,k),[x,h,z],[far,h,z],[x,0,z],2,3)
         v.tube([x,h,z],[far,h,z],.064,'#527581')
         if(k%3===0){

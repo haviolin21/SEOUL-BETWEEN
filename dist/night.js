@@ -236,7 +236,7 @@ export class Night {
     const v=this.v,c=v.c,id=this.id
     if(this.field){
       c.fillStyle='#091827';c.fillRect(0,0,v.w,v.h)
-      skyStrip(v,this.field,this.drift,tau,this.fieldHeight,1)
+      skyStrip(v,this.field,this.drift,tau,this.fieldHeight,1,id===3?2:0)
     }else this.defaultSky(v,c,id,p,t)
     c.fillStyle='#15212d';c.fillRect(0,v.cy,v.w,v.h)
     for(let i of this.order(8,0,52)){

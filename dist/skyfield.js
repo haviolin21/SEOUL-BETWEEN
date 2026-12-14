@@ -65,7 +65,7 @@ export function starlight(){
 // strip by a few pixels between reprojections. Panning still follows the
 // same angle as the GPU, even when the camera crosses +/- pi.
 const strips=new WeakMap()
-export function skyStrip(v,map,center,width,height,alpha){
+export function skyStrip(v,map,center,width,height,alpha,stride=0){
   if(!map||alpha<=0||v.cy<=0)return
   const h=v.cy
   const angle=longitude(v.yaw,center)
@@ -86,7 +86,7 @@ export function skyStrip(v,map,center,width,height,alpha){
     if(view.width!==cols+2*pad||view.height!==rows){
       view.width=cols+2*pad;view.height=rows
     }else c.clearRect(0,0,view.width,rows)
-    const inc=v.economy?5:4
+    const inc=stride||(v.economy?5:4)
     const F=scale*v.f
     for(let i=0;i<view.width;i+=inc){
       const slope=(i-pad+.5*inc-.5*cols)/F
