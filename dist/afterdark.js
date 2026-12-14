@@ -1,5 +1,5 @@
 import {weather,shop,parkLamp,stallType,stallNames,platformBoard} from './weathering.js'
-import {ascent,cabinPosition} from './discovery.js'
+import {ascent,cabinPosition,rideVisibility,tentSite} from './discovery.js'
 import {headlight} from './depths.js'
 import {detail} from './details.js'
 import {firelight} from './reveals.js'
@@ -257,6 +257,23 @@ function park(s,b,z,j){
     if(s.era===0&&!kind)b.sign(s.banner('2000. 05. 05    어린이날','#802624','#ffeebe',44),-5.94,.16,z-1.66,2.98,.55,2)
   }
 }
+// Each ride has one shared coverage value for its frame, cabins, glazing
+// and mirrored pass. Reuse the same textures and shader program.
+function rideCoverage(stage,group){
+  const coverage={value:1},variants=new Map()
+  group.traverse(m=>{
+    if(!m.isMesh)return
+    const source=m.material
+    if(!variants.has(source)){
+      const mat=new T.ShaderMaterial({side:source.side,vertexShader:source.vertexShader,
+        fragmentShader:source.fragmentShader,uniforms:{...source.uniforms,coverage}})
+      variants.set(source,mat)
+      stage.materials.set(mat,mat)
+    }
+    m.material=variants.get(source)
+  })
+  return coverage
+}
 function rides(stage,b,z,s){
   const x=-10.8,H=9.2,R=7.8
   for(let side of [-1,1])for(let depth of [-1.44,1.44]){
@@ -295,9 +312,11 @@ function rides(stage,b,z,s){
   wheel.rod([0,0,-1.75],[0,0,1.75],.67,red,2,16)
   for(let i of [-1,1])wheel.box(0,0,i*1.78,.77,.77,.12,gold,5)
   wheel.finish()
-  const tent=new T.Group(),section=wrap(Math.round((z-34)/65),5)
-  tent.position.set([8.72,11.4,9.8,13.7,8.7][section],0,-z+[18,-5,6,-8,13][section])
-  tent.scale.setScalar([1,.87,1.16,.82,1.02][section])
+  const tent=new T.Group(),site=tentSite(Math.round((z-34)/65),true)
+  tent.position.set(site.x,0,-site.z)
+  tent.scale.setScalar(site.scale)
+  b.finish()
+  const rim=rideCoverage(stage,b.parent)
   b.parent.add(tent)
   const spin=new Batch(stage,tent)
   const polar=(i,r,y)=>[Math.cos(i*tau/28)*r,y,Math.sin(i*tau/28)*r]
@@ -359,7 +378,7 @@ function rides(stage,b,z,s){
     spin.rod(horse(0,h+.21),horse(0,h+.34),.059,gold,1,7,.027)
   }
   spin.finish()
-  return {hub,tent}
+  return {hub,tent,z,rim,canopy:rideCoverage(stage,tent)}
 }
 const cream='#efd8b8'
 
@@ -443,7 +462,10 @@ export class AfterDark extends Stage{
         },i===0?0:27*13)
       }
     }
-    if(s.id===2)for(let i=-1;i<4;i++)build(22+65*i,b=>this.rides.push(rides(this,b,34+i*65,s)),5*65)
+    if(s.id===2)for(let i=-1;i<4;i++)build(34+65*i,b=>{
+      b.parent.userData.range=108
+      this.rides.push(rides(this,b,34+i*65,s))
+    },5*65)
     if(this.wild)for(let i=-4;i<15;i++){
       let z=i*18,r=rand(842+i*67)
       build(z+9,b=>{
@@ -497,7 +519,12 @@ export class AfterDark extends Stage{
       this.bus.position.set(Math.min(4,u*u*.215),0,.87*u*u)
       this.bus.visible=u<8.9&&v.z<78
     }
-    for(const {hub,tent} of this.rides){
+    for(const {hub,tent,z,rim,canopy} of this.rides){
+      const shift=offsetNear(z,v.z,5*65)
+      rim.value=rideVisibility(z+shift,v.z,p.discovery)
+      canopy.value=rideVisibility(-tent.position.z+shift,v.z,null,true)
+      hub.visible=rim.value>0
+      tent.visible=canopy.value>0
       const clock=p.rideTime??t
       hub.rotation.z=this.wild?0:clock*.058
       tent.rotation.y=this.wild?0:clock*.16
@@ -521,9 +548,13 @@ export class AfterDark extends Stage{
       for(let k of [-1,1])headlight(v,4.95+this.bus.position.x+k*(lamps?1.21:.9),lamps?.84:.72,9-this.bus.position.z,.88,false)
     }
     if(s.id===2&&this.era===0){
-      for(let j=Math.floor((v.z-34)/65);j<=Math.floor((v.z-34)/65)+1;j++)for(let i=0;i<96;i++){
-        let a=i*tau/96+(p.rideTime??t)*.058
-        v.glow(-10.8+7.8*Math.cos(a),9.2+7.8*Math.sin(a),33.31+65*j,.83,i%4?'#ffca6b':'#ff6659',.57)
+      for(const {hub,rim} of this.rides){
+        if(!rim.value)continue
+        const z=-hub.position.z-hub.parent.position.z-.69
+        for(let i=0;i<96;i++){
+          let a=i*tau/96+(p.rideTime??t)*.058
+          v.glow(-10.8+7.8*Math.cos(a),9.2+7.8*Math.sin(a),z,.83,i%4?'#ffca6b':'#ff6659',.57*rim.value)
+        }
       }
     }
     if(s.id===2||this.wild)for(let [x,y,z] of this.motes){

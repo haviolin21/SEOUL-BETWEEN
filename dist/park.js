@@ -1,4 +1,5 @@
 import {parkLamp,stallType,stallNames} from './weathering.js'
+import {rideVisibility,tentSite} from './discovery.js'
 import {detail} from './details.js'
 import {spray} from './grove.js'
 import {tau,rand,canvas} from './horizon.js'
@@ -142,14 +143,20 @@ export function park(s,t){
     }
   }
   for(const i of s.order(65,34,83)){
-    const d=Math.abs(34+65*i-v.z)
-    if(d<106){
-      v.c.save();v.c.globalAlpha=Math.min(1,(106-d)/13)
-      wheel(s,-10.8,34+65*i,clock)
+    const z=34+65*i
+    const rim=rideVisibility(z,v.z,s.discovery)
+    if(rim>0){
+      v.c.save();v.c.globalAlpha*=rim
+      wheel(s,-10.8,z,clock)
       v.c.restore()
     }
-    const section=(i%5+5)%5
-    carousel(s,[8.65,11.4,9.8,13.7,8.7][section],34+65*i-[18,-5,6,-8,13][section],clock)
+    const tent=tentSite(i,false)
+    const level=rideVisibility(tent.z,v.z,null,true)
+    if(level>0){
+      v.c.save();v.c.globalAlpha*=level
+      carousel(s,tent.x,tent.z,clock)
+      v.c.restore()
+    }
   }
   for(let j of s.order(11,6,63)){
     let z=6+11*j

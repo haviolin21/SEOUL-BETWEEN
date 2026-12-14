@@ -86,7 +86,7 @@ export class Stage{
     this.shaft=new T.Vector3(-.626,this.wild?.35:.141,-.781).normalize()
     if(!district&&era===1&&assets.daybreak)this.shaft.set(-.664,.124,-.748).normalize()
     this.uniforms={
-      skyMap:{value:null},
+      skyMap:{value:null},coverage:{value:1},
       carLight:{value:new T.Vector3()},candle:{value:0},blackout:{value:0},omen:{value:0},fire:{value:0},sway:{value:1},fold:{value:1},district:{value:district},sun:{value:this.shaft},clock:{value:0},head:{value:0},age:{value:era},pass:{value:0},
       road:{value:this.map(assets.road)},grain:{value:this.map(assets.concrete)},
       toLight:{value:new T.Matrix4()},depthAtlas:{value:null},river:{value:null},dims:{value:new T.Vector2()},level:{value:.5},
@@ -148,7 +148,7 @@ export class Stage{
     for(const s of this.blocks){
       const shift=s.period?offsetNear(s.z,v.z,s.period):0
       s.group.position.z=(s.base??0)-shift
-      s.group.visible=s.moving||Math.abs(s.z+shift-v.z)<(economy?72:96)
+      s.group.visible=s.moving||Math.abs(s.z+shift-v.z)<(s.group.userData.range??(economy?72:96))
     }
     gl.autoClear=false
     this.deck.visible=false

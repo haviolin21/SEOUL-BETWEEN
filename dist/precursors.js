@@ -1,3 +1,5 @@
+import {rideVisibility,tentSite} from './discovery.js'
+import {parkLamp} from './weathering.js'
 import {ease} from './sequence.js'
 import {clamp,rand,tau,halo} from './horizon.js'
 
@@ -71,27 +73,32 @@ export function relightPark(v,u,t,gl){
   }
   for(let i=Math.floor(v.z/65)-1;i<=Math.floor(v.z/65)+2;i++){
     const z=34+65*i
-    if(Math.abs(z-v.z)>56)continue
-    for(let j=0;j<96;j++){
-      const a=j*tau/96+t*(gl?.058:.083)
+    const rim=rideVisibility(z,v.z)
+    if(rim)for(let j=0;j<96;j++){
+      const a=j*tau/96+t*.058
       const k=.34+.52*j/96
-      const x=(gl?-10.8:-10.3)+Math.cos(a)*(gl?7.8:7.75)
-      const y=(gl?9.2:9.35)+Math.sin(a)*(gl?7.8:7.75)
+      const x=-10.8+Math.cos(a)*7.8
+      const y=9.2+Math.sin(a)*7.8
       if(!gl&&v.z<16.95&&y<4&&Math.abs((x-v.x)*(16.95-v.z)/(z-v.z)+v.x+5.6)<1.85)continue
-      bulb(x,y,z-(gl?.69:0),ease(k,k+.062,u),.072,j%4?'#ffad41':'#ff5142')
+      bulb(x,y,z-(gl?.69:0),rim*ease(k,k+.062,u),.072,j%4?'#ffad41':'#ff5142')
     }
-    if(Math.abs(z-18-v.z)>34)continue
-    const count=gl?28:24
+    const tent=tentSite(i,gl),level=rideVisibility(tent.z,v.z,null,true)
+    if(!level)continue
+    const count=gl?28:24,r=4.5*tent.scale
     for(let j=0;j<count;j++){
       const a=j*tau/count+(gl?.16:.17)*t,k=.24+.36*j/count
-      if(Math.sin(a)*(z-18-v.z)>.1)continue
-      bulb((gl?8.72:8.65)+4.5*Math.cos(a),gl?3.45:3.58,z-18+4.5*Math.sin(a),ease(k,k+.12,u),.085,'#ffab4b')
+      if(Math.sin(a)*(tent.z-v.z)>.1)continue
+      bulb(tent.x+r*Math.cos(a),(gl?3.45:3.58)*tent.scale,tent.z+r*Math.sin(a),level*ease(k,k+.12,u),.085,'#ffab4b')
     }
   }
-  for(let i=Math.floor(v.z/22)-2;i<=Math.floor(v.z/22)+2;i++)for(let j=0;j<20;j++){
-    const x=(j-10)*.41, z=17+i*22, k=.21+.29*j/20
-    if(Math.abs(z-v.z)>34)continue
-    bulb(x,(gl?3.74:3.835)+(gl?.005:.008)*(j-10)**2,z,ease(k,k+.06,u),.047,j%4?'#ffa75c':'#ff6761')
+  const first=Math.floor((v.z-6)/11)
+  for(let i=first-3;i<=first+4;i++){
+    const z=6+11*i
+    if(Math.abs(z-v.z)>34||!parkLamp(gl?((i+11)%30+30)%30-11:i))continue
+    for(let j=0;j<20;j++){
+      const x=(j-10)*.41,k=.21+.29*j/20
+      bulb(x,(gl?3.725:3.835)+(gl?.005:.008)*(j-10)**2,z,ease(k,k+.06,u),.047,j%4?'#ffa75c':'#ff6761')
+    }
   }
   c.restore()
 }

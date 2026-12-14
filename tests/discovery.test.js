@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Discovery,ascent,cabinPosition,penumbra,lastLight,sweep,updraft,railLight,lengths} from '../dist/discovery.js'
+import {Discovery,rideVisibility,tentSite,ascent,cabinPosition,penumbra,lastLight,sweep,updraft,railLight,lengths} from '../dist/discovery.js'
 import {launchSite,fireworks} from '../dist/reveals.js'
 import {View} from '../dist/space.js'
 import {destinations,cover} from '../dist/sequence.js'
@@ -60,6 +60,20 @@ test('A single lit cabin stays on the rim and in forward view in both orientatio
     const q=v.point(x,y,hub)
     assert.ok(q&&q[0]>.05*w&&q[0]<.95*w&&q[1]>.06*h&&q[1]<.95*h)
   }
+})
+
+test('Only one wheel and carousel per sightline; the last light keeps its own distant frame',()=>{
+  for(const sign of [-1,1])for(let z=0;z<710;z+=.5){
+    const base=Math.floor((z-34)/65)
+    const sections=[base-1,base,base+1,base+2]
+    const inView=(list,tent)=>list.filter(a=>(a-z)*sign>0&&rideVisibility(a,z,null,tent)>0)
+    assert.ok(inView(sections.map(i=>34+65*i),false).length<=1)
+    assert.ok(inView(sections.map(i=>tentSite(i,true).z),true).length<=1)
+  }
+  assert.equal(rideVisibility(34,21),1)
+  assert.equal(rideVisibility(99,21),0)
+  assert.equal(rideVisibility(99,21,{wheel:99,age:3,level:1}),1)
+  assert.ok(rideVisibility(99,45)>0&&rideVisibility(99,45)<1)
 })
 
 test('Walking fireworks keep the bloom and trails together and clear the top edge',()=>{

@@ -205,7 +205,7 @@ export const fragment=`
 
 // Ambient night exposure, pools cast by local lights and irregular reflections.
 export const nocturne=`
-  uniform float clock, age, pass, level, district, fire, omen, blackout, sway, candle;
+  uniform float clock, age, pass, level, district, fire, omen, blackout, sway, candle, coverage;
   uniform vec3 carLight;
   uniform sampler2D grain, atlas, river, road;
   uniform vec2 dims;
@@ -214,6 +214,7 @@ export const nocturne=`
   varying vec2 st;
   float hash(vec2 u){return fract(52.982*fract(dot(u,vec2(.06711056,.00583715))));}
   void main(){
+    if(coverage<1.&&hash(gl_FragCoord.xy)>=coverage)discard;
     vec4 s=texture2D(atlas,st);
     if(s.a<.44)discard;
     vec3 n=normalize(N),delta=cameraPosition-wp;

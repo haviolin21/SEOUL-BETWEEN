@@ -60,7 +60,16 @@ test('All four walks build finite geometry at all four dates and restore the dis
           v.aim(0,1.62,p.z,0,0,390,844)
           scene.render(n,v,age,age,p)
           assert.equal(scene.scene.children.length,childCount)
-          if(i===2)assert.equal(scene.uniforms.blackout.value,p.discovery.level)
+          if(i===2){
+            assert.equal(scene.uniforms.blackout.value,p.discovery.level)
+            const rides=scene.rides.filter(({hub})=>hub.visible&&-hub.position.z-hub.parent.position.z>p.z)
+            assert.equal(rides.length,1)
+            const {hub,rim,tent,canopy}=rides[0]
+            assert.equal(hub.parent.visible,true)
+            hub.traverse(o=>{if(o.isMesh)assert.equal(o.material.uniforms.coverage,rim)})
+            tent.traverse(o=>{if(o.isMesh)assert.equal(o.material.uniforms.coverage,canopy)})
+            assert.equal(scene.uniforms.coverage.value,1)
+          }
           if(i===1&&age===5.5)assert.equal(scene.coaches.filter(({coach})=>coach.position.y>5.5).length,3)
         }
       }

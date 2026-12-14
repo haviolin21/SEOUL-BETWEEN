@@ -92,6 +92,21 @@ export function sweep(v,p){
   c.restore()
 }
 
+export function tentSite(i,gl){
+  const k=(i%5+5)%5
+  return {x:[gl?8.72:8.65,11.4,9.8,13.7,8.7][k],
+    z:34+65*i-[18,-5,6,-8,13][k],scale:gl?[1,.87,1.16,.82,1.02][k]:1}
+}
+
+// A ride emerges from the haze after its predecessor has passed. During
+// the blackout the outline of the chosen wheel remains behind the window.
+export function rideVisibility(z,viewer,d,carousel=false){
+  const distance=Math.abs(z-viewer)
+  const reveal=carousel?1-ease(28,43,distance):1-ease(42,64,distance)
+  if(carousel||!d?.level||d.wheel!==z)return reveal
+  return Math.max(reveal,d.level*ease(1,2.3,d.age))
+}
+
 export function cabinPosition(d,clock){
   const angle=d.gondola+clock*.058
   return [-10.8+Math.cos(angle)*7.8,8.58+Math.sin(angle)*7.8,d.wheel]
