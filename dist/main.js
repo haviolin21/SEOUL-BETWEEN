@@ -775,11 +775,11 @@ function tick(now){
 }
 async function init(){
   // The new photographic maps are optional. A failed download leaves the original materials intact.
-  const [sky,road,concrete,daybreak,carriage,cabins,windows,coach,fair]=await Promise.all([
+  const [sky,road,concrete,daybreak,carriage,cabins,windows,coach,fair,belts,clouds]=await Promise.all([
     ...['sky','asphalt','concrete'].map(load),
-    ...['daybreak','carriage','cabins','windows','coach','fair'].map(file=>load(file).catch(()=>null))
+    ...['daybreak','carriage','cabins','windows','coach','fair','belts','clouds'].map(file=>load(file).catch(()=>null))
   ])
-  bridge=new Bridge(c,{sky,road,concrete,daybreak,carriage,cabins,windows,coach,fair})
+  bridge=new Bridge(c,{sky,road,concrete,daybreak,carriage,cabins,windows,coach,fair,belts,clouds})
   lens=new Passage(bridge.sky)
   night=new Night(bridge)
   setupPlace();layout()

@@ -1,24 +1,8 @@
 import {satellites} from './orbit.js'
+import {centre,starlight,canvas,gradient,halo,rand,tau} from './skyfield.js'
 import * as T from './vendor/three.module.min.js'
 export const years=[2000,2026,2050,2126]
-export const tau=Math.PI*2
-export const clamp=(x,a,b)=>Math.min(b,Math.max(a,x))
-export function rand(seed){return ()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)}
-export function canvas(w,h){
-  const el=document.createElement('canvas'); el.width=w; el.height=h; return el
-}
-export function gradient(c, y, y2, stops){
-  const g=c.createLinearGradient(0,y,0,y2)
-  for(const [s,v] of stops)g.addColorStop(s,v)
-  return g
-}
-export function halo(c,x,y,r,col,a=1,f=1){
-  if(r<.1||a<=0)return
-  c.save();c.translate(x,y);c.scale(1,f)
-  let g=c.createRadialGradient(0,0,0,0,0,r)
-  g.addColorStop(0,col);g.addColorStop(.16,col+'99');g.addColorStop(.5,col+'33');g.addColorStop(1,col+'00')
-  c.globalAlpha*=a;c.fillStyle=g;c.fillRect(-r,-r,r*2,r*2);c.restore()
-}
+export {canvas,gradient,halo,rand,tau,clamp} from './skyfield.js'
 const W=8192,H=1240,F=W/tau
 const palettes=[
  ['#161a39','#394468','#aa8291','#ffa96d','#f08e63','#ffc37a'],
@@ -272,7 +256,7 @@ const fragmentShader=`
       }
     }
 
-    if(district<.5&&eclipse.x>0.){
+    if(district<.5&&eclipse.x>0.&&cloudOpacity<.6){
       // Wisps break to either side of the planet. The same bearing controls
       // the opening in the water, scaled by the viewing angle.
       vec2 p=vec2(sin(a-body.y),abs(y)-body.z*cos(a-body.y));
@@ -285,9 +269,13 @@ const fragmentShader=`
       float haze=smoothstep(.012,.101,abs(y))*max(0.,cos(a-body.y));
       float silver=exp(-abs(seam)*27.);
       vec3 bank=mix(vec3(.026,.054,.12),vec3(.26,.42,.56),f);
-      col=mix(col,bank,haze*cloud*eclipse.x*(y<0.?.19:.87));
-      col+=vec3(1.,.59,.28)*silver*f*haze*eclipse.z*.93;
-      col+=vec3(.58,.80,1.)*eclipse.y*(.13+.83*exp(-abs(y-.1)*4.1));
+      col=mix(col,bank,haze*cloud*eclipse.x*(y<0.?.19:.87)*(1.-smoothstep(0.,.6,cloudOpacity)));
+      col+=vec3(1.,.59,.28)*silver*f*haze*eclipse.z*.93*(1.-smoothstep(0.,.6,cloudOpacity));
+    }
+    if(district<.5)col+=vec3(.58,.80,1.)*eclipse.y*(.13+.83*exp(-abs(y-.1)*4.1));
+    if(district<.5&&cloudOpacity>0.){
+      float rip=y<0.?.034*(wave(vec2(a*83.,y*541.+elapsed))-.5):0.;
+      col=lowCloud(col,a,y+rip);
     }
     // Register the far shore in front of the planet and behind the
     // bridge. Apply the same angular projection to the reflected view.
@@ -316,14 +304,31 @@ const fragmentShader=`
     gl_FragColor=vec4(col+(noise(gl_FragCoord.xy)-.5)*.012,1.);
   }`
 export class Atmosphere{
-  constructor(asset,daybreak){
+  constructor(asset,daybreak,belts=null,clouds=null){
     this.daybreak=daybreak
+    this.belts=belts;this.clouds=clouds
+    this.zenith=starlight()
     this.asset=asset;this.frame=canvas(1,1);this.frame2D=this.frame.getContext('2d',{alpha:false})
     const target=canvas(1,1),gl=target.getContext('webgl2',{antialias:false,alpha:false})
     if(!gl||gl.getParameter(gl.MAX_TEXTURE_SIZE)<8192)return
     try{
       const g=new T.WebGLRenderer({canvas:target,context:gl})
       this.uniforms=Object.fromEntries(['picture','yaw','level','elapsed','focal','res','district','era','still'].map(k=>[k,{value:0}]))
+      const u=this.uniforms
+      const imageMap=(img,repeat)=>{
+        if(!img)return null
+        const tex=new T.Texture(img)
+        if(repeat)tex.wrapS=T.RepeatWrapping
+        tex.needsUpdate=true
+        return tex
+      }
+      u.zenith={value:imageMap(this.zenith,true)}
+      u.vapor={value:imageMap(clouds,false)}
+      u.winds={value:imageMap(belts,true)}
+      u.hasWinds={value:belts?1:0}
+      u.cloudAngle={value:centre}
+      u.cloudOpacity={value:0}
+      u.rotation={value:0}
       this.uniforms.shore={value:null}
       this.uniforms.haveBank={value:0}
       this.uniforms.body={value:new T.Vector4(0,-.922,.254,1)}
@@ -346,6 +351,7 @@ export class Atmosphere{
   }
   set(era){
     if(this.gl){
+      this.uniforms.cloudOpacity.value=0
       this.uniforms.era.value=era
       this.uniforms.eclipse.value.set(0,0,0,0)
       this.uniforms.body.value.set(era===3?1:0,-.922,.254,1)
@@ -369,7 +375,7 @@ export class Atmosphere{
       gl.render(this.scene,this.cam)
       if(this.gl){c.drawImage(gl.domElement,0,0,w,h);return}
     }
-    let k=[yaw,f,cy,w,h].join()
+    let k=[Math.round(yaw*f*3),f,Math.round(cy*3),w,h].join()
     if(k!==this.old){
       this.old=k
       const off=this.frame2D

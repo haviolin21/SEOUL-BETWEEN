@@ -3,7 +3,8 @@ import {dusk,splitSky,surfaceWave,edgeLight} from './riverlight.js'
 import {ease} from './sequence.js'
 import {penumbra,railLight} from './discovery.js'
 import {stillness} from './precursors.js'
-import {planet2d} from './orbit.js'
+import {planet2d,warmOrbit} from './orbit.js'
+import {skyStrip,drift,cloudsAlpha} from './skyfield.js'
 import {CAR,CARS,stops} from './sequence.js'
 import {Viaduct} from './viaduct.js'
 import {reclaim,waterFilm} from './grove.js'
@@ -19,7 +20,12 @@ export const notes=[
 ]
 export class Bridge {
   constructor(context,assets){
-    this.v=new View(context);this.sky=new Atmosphere(assets.sky,assets.daybreak);this.assets=assets
+    this.v=new View(context);this.sky=new Atmosphere(assets.sky,assets.daybreak,assets.belts,assets.clouds);this.assets=assets
+    if(!this.sky.gl&&assets.belts){
+      const warm=()=>warmOrbit(assets.belts)
+      if(typeof requestIdleCallback==='function')requestIdleCallback(warm,{timeout:2300})
+      else setTimeout(warm,40)
+    }
     this.setYear(1)
   }
   releasePast(){
@@ -359,6 +365,8 @@ export class Bridge {
     v.economy=p.economy
     v.aim(p.x,p.y,p.z,p.yaw,p.tilt,p.w,p.h)
     const s=this.event=p.tide
+    const clouds=this.sky.clouds&&(s||this.era===3)?cloudsAlpha(s):0
+    const clock=p.gentle?0:t
     if(s&&this.era===1&&s.t>.68)this.prepareFuture(Math.min(4,Math.floor(s.t/.68)))
     if(this.past&&(!s||s.radius<=0))this.releasePast()
     const still=this.sky.still=s?.still??(this.era===1?stillness(p.omen||0):0)
@@ -366,6 +374,9 @@ export class Bridge {
     if(this.sky.gl){
       const u=this.sky.uniforms
       u.still.value=still
+      u.cloudAngle.value=drift(clock,s)
+      u.cloudOpacity.value=clouds
+      u.rotation.value=clock*.0039
       u.body.value.set(s?.open??(this.era===3?1:0),s?.bearing??-.922,s?.height??.254,s?.planet??1)
       u.eclipse.value.set(s?.sun||0,s?.flare||0,s?.pull||0,s?.t||0)
       try{
@@ -381,9 +392,11 @@ export class Bridge {
     if(!this.sky.gl){
       this.sky.render(c,v,t)
       if(s?.sun)dusk(v,s)
-      if(s?.open)planet2d(v,t,0,s)
-      else if(still>0||this.era===3)planet2d(v,t,still)
-      if(s){splitSky(v,s);edgeLight(v,s)}
+      if(s?.open)planet2d(v,t,0,s,this.sky)
+      else if(still>0||this.era===3)planet2d(v,t,still,null,this.sky)
+      if(clouds)skyStrip(v,this.sky.clouds,drift(clock,s),2.72,1.02,clouds)
+      else if(s&&!this.sky.clouds)splitSky(v,s)
+      if(s)edgeLight(v,s)
       if(s?.open||this.era===3){
         projectShore(v,this.sky,t,s)
         if(this.sky.bank)lastSun(v,t,s)
